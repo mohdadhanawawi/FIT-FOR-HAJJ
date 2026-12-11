@@ -319,3 +319,19 @@ main>*,.screen>*{min-width:0}
 .checks .ti .unitwrap input{padding-right:44px;padding-left:10px}
 .checks .ti .u{right:10px;font-size:14px}
 .checks .ti .tx{font-weight:800;color:var(--muted)}
+
+/* talk test (metronom) */
+.ttrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ttrow .unitwrap{flex:1 1 140px;min-width:0}
+.tt{margin-top:10px;border:2px solid var(--gold);background:var(--gold-soft);border-radius:14px;padding:14px;display:grid;gap:10px;text-align:center}
+.tt-cue{font-family:var(--f-head);font-weight:800;font-size:56px;line-height:1;color:var(--fg);font-variant-numeric:tabular-nums}
+.tt-n{font-size:16px;font-weight:700}
+/* RPE 1–10 */
+.rpe{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.rpe button{min-height:52px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);font-family:var(--f-head);font-weight:700;font-size:18px;color:var(--fg);padding:0}
+.rpe button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:var(--onnavy)}
+@media (max-width:440px){.rpe{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.rpe-scale{display:flex;justify-content:space-between;gap:10px}
+.tag.best{background:var(--good);color:#fff}
+.nextbtn{margin-top:-4px}
+.seg button:disabled{opacity:.45;text-decoration:line-through}

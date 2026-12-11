@@ -40,17 +40,32 @@
   function fieldInput(f, prefix, value) {
     const id = `${prefix}-${f.key}`;
     if (f.type === "text") return `<div class="field"><label for="${id}">${esc(f.label)}</label><input type="text" id="${id}" maxlength="${f.max || 80}" value="${esc(value ?? "")}"></div>`;
+    if (f.type === "rpe") {
+      const cur = Number(value) || 0;
+      return `<div class="field"><span class="lbl" id="${id}-l">${esc(f.label)}</span>
+        <div class="rpe" role="group" aria-labelledby="${id}-l">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button type="button" data-act="rpe" data-for="${id}" data-v="${n}" aria-pressed="${n === cur}">${n}</button>`).join("")}</div>
+        <input type="hidden" id="${id}" value="${cur || ""}">
+        <span class="hint rpe-scale"><span>1 = sangat ringan</span><span>10 = sangat penat</span></span></div>`;
+    }
+    if (f.talk) return `<div class="field"><label for="${id}">${esc(f.label)}</label>
+      <div class="ttrow"><div class="unitwrap"><input type="number" inputmode="numeric" step="1" min="0" max="${f.max || ""}" id="${id}" value="${esc(value ?? "")}" placeholder="0"><span class="u">${esc(f.unit)}</span></div>
+        <button type="button" class="btn navy sm" data-act="talk" data-for="${id}" id="${id}-go">Mula talk test</button></div>
+      <div class="tt" id="${id}-tt" hidden aria-live="polite">
+        <div class="tt-cue" id="${id}-cue">1001</div>
+        <div class="tt-n">Kira dengan kuat ikut bunyi tik · skor <b id="${id}-n">0</b></div>
+        <button type="button" class="btn danger block" data-act="talkstop" data-for="${id}">Berhenti (perlu tarik nafas)</button>
+      </div></div>`;
     return `<div class="field"><label for="${id}">${esc(f.label)}</label><div class="unitwrap"><input type="number" inputmode="decimal" step="${f.step || "1"}" min="0" max="${f.max || ""}" id="${id}" value="${esc(value ?? "")}" placeholder="0"><span class="u">${esc(f.unit)}</span></div></div>`;
   }
   function fieldsGrid(fields, prefix, vals) {
-    return `<div class="row2">${fields.map(f => `<div style="${fields.length === 1 || f.optional || f.type === "text" ? "grid-column:1/-1" : ""}">${fieldInput(f, prefix, vals ? vals[f.key] : "")}</div>`).join("")}</div>`;
+    return `<div class="row2">${fields.map(f => `<div style="${fields.length === 1 || f.optional || f.type === "text" || f.type === "rpe" || f.talk ? "grid-column:1/-1" : ""}">${fieldInput(f, prefix, vals ? vals[f.key] : "")}</div>`).join("")}</div>`;
   }
   function readFields(fields, prefix) {
     const v = {}; let err = null;
     fields.forEach(f => {
       if (err) return;
       const el = $(`#${prefix}-${f.key}`); const raw = el.value.trim();
-      if (raw === "") { if (!f.optional) err = { msg: `Sila isi ${f.label}.`, el }; return; }
+      if (raw === "") { if (!f.optional) err = { msg: f.type === "rpe" ? "Sila pilih RPE (1–10): tahap kepenatan otot anda." : `Sila isi ${f.label}.`, el: f.type === "rpe" ? document.querySelector(`[data-for="${prefix}-${f.key}"]`) : el }; return; }
       if (f.type === "text") { v[f.key] = raw; return; }
       const n = Number(raw.replace(",", "."));
       if (!isFinite(n) || n < 0) { err = { msg: `${f.label.replace(/ \(pilihan\)/, "")} mesti nombor 0 atau lebih.`, el }; return; }
@@ -59,10 +74,12 @@
     });
     return { v, err };
   }
-  function recList(list, fields, isTest) {
+  function recList(list, fields, isTest, test) {
+    const posts = test ? list.filter(r => r.fase === "POST") : [];
+    const bestId = posts.length > 1 ? (UI.bestPost(posts, test) || {}).recordId : null;
     if (!list.length) return `<div class="empty">Belum ada rekod. Isi borang di atas untuk mula.</div>`;
     return `<div class="list">${list.map(r => `<div class="rec">
-      <span class="d">${fmt(r.date)} ${isTest ? `<span class="tag ${r.fase === "POST" ? "post" : ""}">${esc(r.fase)}</span>` : ""}${pendTag(r)}</span>
+      <span class="d">${fmt(r.date)} ${isTest ? `<span class="tag ${r.fase === "POST" ? "post" : ""}">${esc(r.fase)}</span>` : ""}${r.recordId === bestId ? `<span class="tag best">Terbaik</span>` : ""}${pendTag(r)}</span>
       <span class="v">${UI.valuesText(fields, r.values)}${UI.tambText(r)}${r.nota ? ` · <i>${esc(r.nota)}</i>` : ""}</span>
       <span class="acts">
         <button type="button" data-act="edit" data-rid="${esc(r.recordId)}">Edit</button>
@@ -129,6 +146,42 @@
   }
 
 
+  /* ---------- Talk test: metronom 1 kiraan sesaat ---------- */
+  const TT = { timer: null, ctx: null, n: 0, id: null };
+  function ttBeep() {
+    try {
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (!TT.ctx && C) TT.ctx = new C();
+      if (TT.ctx) {
+        if (TT.ctx.state === "suspended") TT.ctx.resume();
+        const t0 = TT.ctx.currentTime, o = TT.ctx.createOscillator(), g = TT.ctx.createGain();
+        o.frequency.value = 880; g.gain.setValueAtTime(0.3, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.12);
+        o.connect(g); g.connect(TT.ctx.destination); o.start(t0); o.stop(t0 + 0.14);
+      }
+    } catch (e) { }
+    try { navigator.vibrate && navigator.vibrate(40); } catch (e) { }
+  }
+  function ttTick() {
+    TT.n++; ttBeep();
+    const cue = $(`#${TT.id}-cue`), n = $(`#${TT.id}-n`);
+    if (cue) cue.textContent = String(1000 + TT.n);
+    if (n) n.textContent = TT.n;
+    if (TT.n >= 200) ttStop(true);
+  }
+  function ttStart(id) {
+    if (TT.id) ttStop(false);
+    TT.id = id; TT.n = 0;
+    $(`#${id}-tt`).hidden = false; $(`#${id}-go`).hidden = true;
+    ttTick(); TT.timer = setInterval(ttTick, 1000);
+  }
+  function ttStop(save) {
+    clearInterval(TT.timer); TT.timer = null;
+    const id = TT.id; TT.id = null;
+    if (!id || !$(`#${id}`)) return;
+    $(`#${id}-tt`).hidden = true; $(`#${id}-go`).hidden = false; $(`#${id}-go`).textContent = "Ulang talk test";
+    if (save) { $(`#${id}`).value = TT.n; UI.toast(`Skor talk test: ${TT.n}`); }
+  }
+
   /* ---------- views ---------- */
   function vLoading() {
     if (st.loadErr) return `<section class="screen"><div class="card" style="display:grid;gap:12px;text-align:center">
@@ -178,7 +231,9 @@
     const t = TESTS.find(x => x.id === st.id);
     const list = recs().filter(r => r.type === "test" && r.itemId === t.id).sort(UI.byDateDesc);
     const ed = st.editing ? list.find(r => r.recordId === st.editing) : null;
-    const fase = ed ? ed.fase : st.fase;
+    const preRec = list.find(r => r.fase === "PRE");
+    const preLocked = !!preRec && !(ed && ed.recordId === preRec.recordId);
+    const fase = ed ? ed.fase : (preLocked ? "POST" : st.fase);
     return `<section class="screen">
       <a class="back" href="#/ujian" style="text-decoration:none">${icon.back} Semua ujian</a>
       <div class="dhead k${t.k}"><span class="k">Komponen ${t.k} · ${KOMP[t.k].name}</span><h1>Ujian ${esc(t.name)}</h1><p>${esc(t.purpose)}</p></div>
@@ -189,16 +244,16 @@
       <form class="card form ${ed ? "editing" : ""}" id="testForm" novalidate>
         <div class="formhead"><h2>${ed ? "Edit rekod " + fmt(ed.date) : "Masukkan skor ujian anda"}</h2></div>
         <div class="field"><span class="lbl">Fasa</span><div class="seg" id="fase">
-          <button type="button" data-f="PRE" aria-pressed="${fase === "PRE"}">PRE · Sebelum</button>
+          <button type="button" data-f="PRE" aria-pressed="${fase === "PRE"}" ${preLocked ? "disabled" : ""}>PRE · Sebelum</button>
           <button type="button" data-f="POST" aria-pressed="${fase === "POST"}">POST · Selepas</button></div>
-          <span class="hint">PRE = sebelum mula program senaman. POST = selepas tamat program.</span></div>
+          <span class="hint">${preLocked ? `PRE sudah direkod pada <b>${fmt(preRec.date)}</b>. Ujian PRE hanya sekali; untuk membetulkannya, tekan Edit pada rekod PRE. POST boleh diulang dan skor terbaik digunakan dalam Diari.` : "PRE = sebelum mula program senaman (sekali sahaja). POST = selepas program (boleh diulang; skor terbaik digunakan)."}</span></div>
         <div class="field"><label for="t-date">Tarikh</label><input type="date" id="t-date" max="${today()}" value="${ed ? ed.date : today()}"></div>
         ${fieldsGrid(t.fields, "t", ed ? ed.values : null)}
         <div class="field"><label for="t-nota">Catatan</label><textarea id="t-nota" maxlength="500" placeholder="Contoh: rasa penat pada minit ke-4">${esc(ed ? ed.nota : "")}</textarea></div>
         <p class="err" id="t-err" role="alert" hidden></p>
         <div class="btnrow">${ed ? `<button class="btn ghost" type="button" data-act="cancelEdit">Batal</button>` : ""}<button class="btn" type="submit">${ed ? "Simpan perubahan" : "Simpan skor"}</button></div>
       </form>
-      <div class="sec"><h2>Rekod anda</h2><div id="recs">${recList(list, t.fields, true)}</div></div>
+      <div class="sec"><h2>Rekod anda</h2><div id="recs">${recList(list, t.fields, true, t)}</div></div>
     </section>`;
   }
 
@@ -237,8 +292,17 @@
         <p class="err" id="e-err" role="alert" hidden></p>
         <div class="btnrow">${ed ? `<button class="btn ghost" type="button" data-act="cancelEdit">Batal</button>` : ""}<button class="btn" type="submit">${ed ? "Simpan perubahan" : "Simpan log"}</button></div>
       </form>
+      ${ed ? "" : nextBtn(e)}
       <div class="sec"><h2>Log terkini</h2><div id="recs">${recList(list.slice(0, 15), e.fields, false)}</div></div>
     </section>`;
+  }
+
+  const EX_ORDER = ["sitreach", "walking", "armcurl", "sittostand", "crabwalk"];
+  function nextBtn(e) {
+    const i = EX_ORDER.indexOf(e.id);
+    const nx = i >= 0 && i < EX_ORDER.length - 1 ? EXS.find(x => x.id === EX_ORDER[i + 1]) : null;
+    return nx ? `<a class="btn navy block nextbtn" href="#/senaman/${nx.id}">Seterusnya: ${esc(nx.title)} ›</a>`
+      : `<a class="btn navy block nextbtn" href="#/diari">Selesai · Lihat Diari ›</a>`;
   }
 
   function vDiari() {
@@ -251,6 +315,7 @@
   /* ---------- render ---------- */
   const VIEWS = { home: vHome, ujian: vUjianList, ujianDetail: vUjianDetail, senaman: vSenamanList, senamanDetail: vSenamanDetail, diari: vDiari };
   function render() {
+    if (TT.id) ttStop(false);
     $("#who").innerHTML = `${esc(me.nama.split(" ")[0])}<br><span style="opacity:.75">${esc(me.umur)} thn</span>`;
     app.innerHTML = st.loaded ? VIEWS[st.view]() : vLoading();
     const sect = { home: "home", ujian: "ujian", ujianDetail: "ujian", senaman: "senaman", senamanDetail: "senaman", diari: "diari" }[st.view];
@@ -263,7 +328,7 @@
     if (!box) return render();
     if (st.view === "ujianDetail") {
       const t = TESTS.find(x => x.id === st.id);
-      box.innerHTML = recList(recs().filter(r => r.type === "test" && r.itemId === t.id).sort(UI.byDateDesc), t.fields, true);
+      box.innerHTML = recList(recs().filter(r => r.type === "test" && r.itemId === t.id).sort(UI.byDateDesc), t.fields, true, t);
     } else if (st.view === "senamanDetail") {
       const e = EXS.find(x => x.id === st.id);
       box.innerHTML = recList(recs().filter(r => r.type === "ex" && r.itemId === e.id).sort(UI.byDateDesc).slice(0, 15), e.fields, false);
@@ -321,6 +386,9 @@
         return;
       }
       if (act === "retry") { load(); return; }
+      if (act === "talk") { ttStart(a.dataset.for); return; }
+      if (act === "talkstop") { ttStop(true); return; }
+      if (act === "rpe") { const id = a.dataset.for; $(`#${id}`).value = a.dataset.v; document.querySelectorAll(`[data-act="rpe"][data-for="${id}"]`).forEach(b => b.setAttribute("aria-pressed", b === a)); return; }
       if (act === "tickall") { const bs = [...document.querySelectorAll("#e-tamb input[type=checkbox]")]; const all = bs.every(b => b.checked); bs.forEach(b => { b.checked = !all; syncTk(b); }); a.textContent = all ? "Tandakan semua" : "Buang semua tanda"; return; }
       if (act === "yt") {
         const id = a.dataset.v;
@@ -365,6 +433,8 @@
       const errEl = $("#t-err");
       const date = $("#t-date").value;
       const fase = (document.querySelector('#fase button[aria-pressed="true"]') || {}).dataset?.f || "PRE";
+      const preRec = recs().find(r => r.type === "test" && r.itemId === t.id && r.fase === "PRE");
+      if (fase === "PRE" && preRec && preRec.recordId !== st.editing) { errEl.textContent = `Ujian PRE sudah direkod pada ${fmt(preRec.date)}. Pilih POST, atau Edit rekod PRE sedia ada.`; errEl.hidden = false; return; }
       const bad = err || dateErr(date, "#t-date");
       if (bad) { errEl.textContent = bad.msg; errEl.hidden = false; bad.el && bad.el.focus(); return; }
       const rec = { type: "test", itemId: t.id, fase, date, values: v, nota: $("#t-nota").value.trim() };

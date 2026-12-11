@@ -20,7 +20,8 @@ var SHEET_DEF = {
   USERS: ['userId', 'nama', 'umur', 'jantina', 'telefon', 'kumpulan', 'role', 'pinHash', 'salt', 'createdAt'],
   RECORDS: ['recordId', 'userId', 'nama', 'kumpulan', 'type', 'itemId', 'itemName', 'fase', 'date',
     'skor', 'jarak', 'hrPre', 'hrPeak', 'kanan', 'kiri', 'pushup', 'bilangan', 'ulangan', 'sesi', 'set',
-    'minit', 'langkah', 'namaSenaman', 'nota', 'createdAt', 'updatedAt', 'deleted', 'tambahan'],
+    'minit', 'langkah', 'namaSenaman', 'nota', 'createdAt', 'updatedAt', 'deleted', 'tambahan',
+    'talkRest', 'talkEx', 'talk', 'talkMin', 'rpe'],
   SESSIONS: ['token', 'userId', 'expiresAt']
 };
 
@@ -33,14 +34,18 @@ var TEXT_COLS = {
 };
 
 var VALUE_KEYS = ['skor', 'jarak', 'hrPre', 'hrPeak', 'kanan', 'kiri', 'pushup', 'bilangan', 'ulangan',
-  'sesi', 'set', 'minit', 'langkah'];
+  'sesi', 'set', 'minit', 'langkah', 'talkRest', 'talkEx', 'talk', 'talkMin', 'rpe'];
+
+// Ukuran utama bagi memilih POST terbaik (jumlah nilai, lebih tinggi lebih baik)
+var RANK_KEYS = { sitreach: ['skor'], '6mwt': ['jarak'], armcurl: ['kanan', 'kiri'], chairstand: ['bilangan'], olstand: ['kanan', 'kiri'] };
 
 // Katalog ujian & senaman. f: { key: [label, unit, wajib(1/0), max] }
 var ITEMS = {
   test: {
     sitreach: { name: 'Sit and Reach', f: { skor: ['Skor', 'cm', 1, 100] } },
     '6mwt': { name: '6-Minute Walk Test', f: {
-      jarak: ['Jarak', 'm', 1, 3000], hrPre: ['HR sebelum', 'bpm', 1, 250], hrPeak: ['Peak HR', 'bpm', 1, 250] } },
+      jarak: ['Jarak', 'm', 1, 3000], hrPre: ['HR sebelum', 'bpm', 1, 250], hrPeak: ['Peak HR', 'bpm', 1, 250],
+      talkRest: ['Talk test rehat', 'kiraan', 0, 200], talkEx: ['Talk test exertion', 'kiraan', 0, 200] } },
     armcurl: { name: '30-Second Arm Curl', f: {
       kanan: ['Kanan', 'kali', 1, 100], kiri: ['Kiri', 'kali', 1, 100], pushup: ['1-Minute Push-Up', 'kali', 0, 200] } },
     chairstand: { name: '30-Second Chair Stand', f: { bilangan: ['Bilangan', 'kali', 1, 100] } },
@@ -48,9 +53,10 @@ var ITEMS = {
   },
   ex: {
     sitreach: { name: 'Sit and Reach', f: { ulangan: ['Ulangan', 'kali', 1, 1000], sesi: ['Set hari ini', 'set', 1, 100] } },
-    walking: { name: 'Berjalan', f: { minit: ['Tempoh', 'minit', 1, 1440], langkah: ['Langkah', 'langkah', 0, 200000] } },
-    armcurl: { name: 'Arm curl', f: { set: ['Set', 'set', 1, 100], ulangan: ['Ulangan setiap set', 'kali', 1, 1000] } },
-    sittostand: { name: 'Sit to stand', f: { set: ['Set', 'set', 1, 100], ulangan: ['Ulangan setiap set', 'kali', 1, 1000] } },
+    walking: { name: 'Berjalan', f: { minit: ['Tempoh', 'minit', 1, 1440], langkah: ['Langkah', 'langkah', 0, 200000],
+      talk: ['Talk test', 'kiraan', 0, 200], talkMin: ['Minit ke- (talk test)', 'minit', 0, 1440] } },
+    armcurl: { name: 'Arm curl', f: { set: ['Set', 'set', 1, 100], ulangan: ['Ulangan setiap set', 'kali', 1, 1000], rpe: ['RPE', 'skala 1-10', 0, 10] } },
+    sittostand: { name: 'Sit to stand', f: { set: ['Set', 'set', 1, 100], ulangan: ['Ulangan setiap set', 'kali', 1, 1000], rpe: ['RPE', 'skala 1-10', 0, 10] } },
     crabwalk: { name: 'Crab walk', f: { set: ['Set', 'set', 1, 100] } },
     other: { name: 'Lain-lain', f: { namaSenaman: ['Nama senaman', 'text', 1, 80], minit: ['Tempoh', 'minit', 0, 1440] } }
   }
@@ -211,6 +217,7 @@ function addRecord_(req) {
       if (String(ex.userId) !== String(u.userId)) fail_('ID rekod bertindih. Sila cuba lagi.');
       return { ok: true, record: recOut_(ex), duplicate: true };
     }
+    if (v.type === 'test' && v.fase === 'PRE') checkPreOnce_(u, v.itemId, id);
     var now = nowIso_();
     var obj = recRow_(u, v, id, now, now);
     appendObj_('RECORDS', obj);
@@ -230,6 +237,7 @@ function updateRecord_(req) {
     if (isDeleted_(ex)) fail_('Rekod ini telah dipadam.');
     var input = req.record || {};
     var v = validateRecord_({ type: ex.type, itemId: ex.itemId, fase: input.fase, date: input.date, values: input.values, nota: input.nota, tambahan: input.tambahan });
+    if (v.type === 'test' && v.fase === 'PRE' && String(ex.fase) !== 'PRE') checkPreOnce_(u, v.itemId, id);
     var obj = recRow_(u, v, id, str_(ex.createdAt), nowIso_());
     writeObj_('RECORDS', row, obj);
     return { ok: true, record: recOut_(obj) };
@@ -299,7 +307,8 @@ function groupSummary_(req) {
       var pre = [], post = [], diff = [];
       users.forEach(function (u) {
         var rs = (byUser[String(u.userId)] || []).filter(function (r) { return r.type === 'test' && r.itemId === tid; });
-        var a = latestVal_(rs, 'PRE', key), b = latestVal_(rs, 'POST', key);
+        var pa = pickRec_(rs, 'PRE', tid), pb = pickRec_(rs, 'POST', tid);
+        var a = pa && pa.values[key] !== undefined ? pa.values[key] : null, b = pb && pb.values[key] !== undefined ? pb.values[key] : null;
         if (a != null) pre.push(a);
         if (b != null) post.push(b);
         if (a != null && b != null) diff.push(b - a);
@@ -634,13 +643,23 @@ function activeDays_(rs, from, to) {
   rs.forEach(function (r) { if (r.type === 'ex' && r.date >= from && r.date <= to) s[r.date] = 1; });
   return Object.keys(s).length;
 }
-function latestVal_(rs, fase, key) {
+// Ujian PRE hanya sekali bagi setiap ujian
+function checkPreOnce_(u, itemId, selfId) {
+  var dup = readAll_('RECORDS').rows.some(function (r) {
+    return String(r.userId) === String(u.userId) && String(r.type) === 'test' && String(r.itemId) === itemId &&
+      String(r.fase) === 'PRE' && !isDeleted_(r) && String(r.recordId) !== selfId;
+  });
+  if (dup) fail_('Ujian PRE ' + ITEMS.test[itemId].name + ' sudah direkod. PRE hanya sekali; sila Edit rekod PRE sedia ada.');
+}
+// PRE = rekod terkini; POST = rekod terbaik (ukuran utama tertinggi, seri: terkini)
+function pickRec_(rs, fase, tid) {
   var list = rs.filter(function (r) { return r.fase === fase; }).sort(function (a, b) {
     return b.date.localeCompare(a.date) || String(b.updatedAt).localeCompare(String(a.updatedAt));
   });
   if (!list.length) return null;
-  var v = list[0].values[key];
-  return v === undefined ? null : v;
+  if (fase !== 'POST' || !RANK_KEYS[tid]) return list[0];
+  var score = function (r) { return RANK_KEYS[tid].reduce(function (t, k) { return t + (Number(r.values[k]) || 0); }, 0); };
+  return list.reduce(function (best, r) { return score(r) > score(best) ? r : best; }, list[0]);
 }
 function avg_(arr) {
   if (!arr.length) return null;

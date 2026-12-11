@@ -29,11 +29,18 @@ window.UI = (function () {
   /* ---------- logik rekod ---------- */
   const byDateDesc = (a, b) => String(b.date).localeCompare(String(a.date)) || String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
   const latest = recs => [...recs].sort(byDateDesc)[0];
+  // POST terbaik: jumlah ukuran utama (t.rank) tertinggi; seri → terkini
+  function bestPost(recs, t) {
+    const list = recs.filter(r => r.fase === "POST").sort(byDateDesc);
+    if (!list.length) return null;
+    const sc = r => (t.rank || []).reduce((a, k) => a + (Number(r.values && r.values[k]) || 0), 0);
+    return list.reduce((b, r) => sc(r) > sc(b) ? r : b, list[0]);
+  }
 
   function valuesText(fields, v) {
     v = v || {};
     return fields.filter(f => v[f.key] !== undefined && v[f.key] !== "").map(f => f.type === "text" ? `<b>${esc(v[f.key])}</b>` :
-      `${esc(f.label.replace(/ \(pilihan\)/, ""))}: <b>${esc(v[f.key])}</b> ${esc(f.unit)}`).join(" · ");
+      `${esc((f.short || f.label).replace(/ \(pilihan\)/, ""))}: <b>${esc(v[f.key])}</b>${f.type === "rpe" ? "" : " "}${esc(f.unit)}`).join(" · ");
   }
 
   // Senaman tambahan. Disimpan sebagai "Nama" atau "Nama: 3 kali" / "Nama: 2 set × 10 kali" (dengan intensiti)
@@ -64,7 +71,7 @@ window.UI = (function () {
     const out = [];
     TESTS.forEach(t => {
       const pre = latest(tests.filter(r => r.itemId === t.id && r.fase === "PRE"));
-      const post = latest(tests.filter(r => r.itemId === t.id && r.fase === "POST"));
+      const post = bestPost(tests.filter(r => r.itemId === t.id), t);
       const fields = t.fields.filter(f => !(f.optional && pre?.values?.[f.key] == null && post?.values?.[f.key] == null));
       fields.forEach((f, i) => {
         const a = pre?.values?.[f.key], b = post?.values?.[f.key];
@@ -139,8 +146,8 @@ window.UI = (function () {
       </div>
       ${tab === "ujian" ? `
         <div class="sec"><h2>Penilaian Kecergasan · PRE vs POST</h2>
-          <p class="note" style="margin:-4px 0 10px">PRE: ${fmt(preD)} · POST: ${fmt(postD)}. Skor terkini bagi setiap fasa. <span class="delta up">Hijau</span> = meningkat, <span class="delta down">merah</span> = menurun.</p>
-          <div class="tbl-wrap"><table><thead><tr><th>Ujian</th><th>Ukuran</th><th>PRE</th><th>POST</th><th>Beza</th></tr></thead><tbody>${rows}</tbody></table></div>
+          <p class="note" style="margin:-4px 0 10px">PRE: ${fmt(preD)} · POST terakhir: ${fmt(postD)}. POST = skor terbaik daripada semua ujian POST. <span class="delta up">Hijau</span> = meningkat, <span class="delta down">merah</span> = menurun.</p>
+          <div class="tbl-wrap"><table><thead><tr><th>Ujian</th><th>Ukuran</th><th>PRE</th><th>POST (terbaik)</th><th>Beza</th></tr></thead><tbody>${rows}</tbody></table></div>
         </div>
         <div class="sec"><h2>Sejarah ujian</h2>${hist ? `<div class="tbl-wrap"><table><thead><tr><th>Tarikh</th><th>Fasa</th><th>Ujian</th><th>Skor</th><th>Catatan</th></tr></thead><tbody>${hist}</tbody></table></div>` : `<div class="empty">Belum ada ujian direkod.</div>`}</div>
       ` : `
@@ -170,7 +177,7 @@ window.UI = (function () {
         <tr><th>Umur</th><td>${esc(u.umur)} tahun</td><th>Jantina</th><td>${u.jantina === "L" ? "Lelaki" : "Perempuan"}</td></tr>
         <tr><th>No. telefon</th><td>${esc(u.telefon || "")}</td><th>Kod kumpulan</th><td>${esc(u.kumpulan || "")}</td></tr></table>
       <h2>A. Penilaian Kecergasan</h2>
-      <table class="ps-t"><thead><tr><th>Ujian</th><th>Ukuran</th><th>PRE<br><small>${fmt(preD)}</small></th><th>POST<br><small>${fmt(postD)}</small></th><th>Beza</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="ps-t"><thead><tr><th>Ujian</th><th>Ukuran</th><th>PRE<br><small>${fmt(preD)}</small></th><th>POST (terbaik)<br><small>terakhir ${fmt(postD)}</small></th><th>Beza</th></tr></thead><tbody>${rows}</tbody></table>
       <h2>B. Rekod Aktiviti Mingguan · ${fmt(dates[0])} – ${fmt(dates[6])}</h2>
       <table class="ps-t ps-wk"><thead><tr><th>Senaman</th>${DAYS.map((d, i) => `<th>${d.slice(0, 3)}<br><small>${dates[i].slice(8)}/${dates[i].slice(5, 7)}</small></th>`).join("")}</tr></thead><tbody>${wk}</tbody></table>
       <h2 class="ps-c">C. Log Senaman Minggu Ini</h2>
@@ -235,5 +242,5 @@ window.UI = (function () {
     else if (e.key === "Backspace") { p.press("del"); e.preventDefault(); }
   });
 
-  return { $, esc, pad, iso, today, fmt, initials, addDays, mondayOf, toast, icon, latest, byDateDesc, valuesText, tambText, tambParse, testsDone, activeDays, exName, diariHTML, diariClick, pinPadHTML, PinPad };
+  return { $, esc, pad, iso, today, fmt, initials, addDays, mondayOf, toast, icon, latest, bestPost, byDateDesc, valuesText, tambText, tambParse, testsDone, activeDays, exName, diariHTML, diariClick, pinPadHTML, PinPad };
 })();
