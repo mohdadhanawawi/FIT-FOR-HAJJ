@@ -197,51 +197,5 @@ window.UI = (function () {
     return false;
   }
 
-  /* ---------- PIN pad ---------- */
-  function pinPadHTML(id) {
-    const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join("");
-    return `<div class="pinpad" id="${id}">
-      <div class="pin-dots" aria-live="polite" aria-label="PIN">${"<span></span>".repeat(6)}</div>
-      <div class="pin-keys">${keys}<button type="button" data-k="clr" class="fn">Kosong</button><button type="button" data-k="0">0</button><button type="button" data-k="del" class="fn" aria-label="Padam satu digit">⌫</button></div>
-      <button type="button" class="pin-show" data-k="show" aria-pressed="false">Tunjuk PIN</button>
-    </div>`;
-  }
-  function PinPad(el, { onComplete, onChange } = {}) {
-    let val = "", show = false;
-    const dots = el.querySelectorAll(".pin-dots span");
-    function paint() {
-      dots.forEach((d, i) => { d.classList.toggle("on", i < val.length); d.textContent = show && i < val.length ? val[i] : ""; });
-      el.classList.remove("shake");
-      onChange && onChange(val);
-    }
-    function press(k) {
-      if (el.classList.contains("busy")) return;
-      if (k === "del") val = val.slice(0, -1);
-      else if (k === "clr") val = "";
-      else if (k === "show") { show = !show; const b = el.querySelector(".pin-show"); b.setAttribute("aria-pressed", show); b.textContent = show ? "Sembunyi PIN" : "Tunjuk PIN"; }
-      else if (/^\d$/.test(k) && val.length < 6) val += k;
-      paint();
-      if (/^\d$/.test(k) && val.length === 6 && onComplete) onComplete(val);
-    }
-    el.addEventListener("click", e => { const b = e.target.closest("[data-k]"); if (b) press(b.dataset.k); });
-    const api = {
-      el, press,
-      get: () => val,
-      clear() { val = ""; paint(); },
-      error() { val = ""; paint(); void el.offsetWidth; el.classList.add("shake"); },
-      busy(on) { el.classList.toggle("busy", !!on); }
-    };
-    PinPad.active = api;
-    paint();
-    return api;
-  }
-  document.addEventListener("keydown", e => {
-    const p = PinPad.active;
-    if (!p || !document.body.contains(p.el) || p.el.offsetParent === null) return;
-    if (e.target.closest && e.target.closest("input,textarea,select")) return;
-    if (/^\d$/.test(e.key)) { p.press(e.key); e.preventDefault(); }
-    else if (e.key === "Backspace") { p.press("del"); e.preventDefault(); }
-  });
-
-  return { $, esc, pad, iso, today, fmt, initials, addDays, mondayOf, toast, icon, latest, bestPost, byDateDesc, valuesText, tambText, tambParse, testsDone, activeDays, exName, diariHTML, diariClick, pinPadHTML, PinPad };
+  return { $, esc, pad, iso, today, fmt, initials, addDays, mondayOf, toast, icon, latest, bestPost, byDateDesc, valuesText, tambText, tambParse, testsDone, activeDays, exName, diariHTML, diariClick };
 })();

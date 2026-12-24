@@ -1,6 +1,4 @@
-/* FIT FOR HAJJ — log masuk & daftar
-   Jemaah: log masuk dengan no. telefon sahaja.
-   Fisio: no. telefon + PIN 6 digit (dicipta pada log masuk pertama). */
+/* FIT FOR HAJJ — log masuk & daftar (log masuk dengan no. telefon sahaja) */
 (function () {
   const { $, esc } = UI;
   const app = $("#app");
@@ -15,8 +13,7 @@
   const st = {
     mode: "login",            // login | reg
     step: 1,                  // daftar: 1 maklumat diri, 2 lokasi & tarikh kursus
-    pin: null,                // fisio: null | "enter" | "setup1" | "setup2"
-    pin1: "", phone: API.LS.get(K_PHONE, ""),
+    phone: API.LS.get(K_PHONE, ""),
     reg: { nama: "", umur: "", jantina: "", telefon: "", negeri: "", bandar: "", lokasiKursus: "", tarikhKursus: "" },
     busy: false, msg: params.get("tamat") ? "Sesi anda telah tamat. Sila log masuk semula." : ""
   };
@@ -43,19 +40,13 @@
 
   /* ---------- log masuk ---------- */
   function vLogin() {
-    const pinTitle = { enter: "PIN fisio (6 digit)", setup1: "Cipta PIN fisio 6 digit", setup2: "Masukkan PIN sekali lagi" }[st.pin];
     return `<div class="card form" id="loginCard">
       ${seg()}
       <div class="field"><label for="lg-tel">No. telefon</label>
-        <input type="tel" id="lg-tel" inputmode="numeric" autocomplete="tel" placeholder="Contoh: 0123456789" value="${esc(st.phone)}" ${st.pin ? "readonly" : ""}>
+        <input type="tel" id="lg-tel" inputmode="numeric" autocomplete="tel" placeholder="Contoh: 0123456789" value="${esc(st.phone)}">
         <span class="hint">Gunakan no. telefon yang anda daftarkan.</span></div>
-      ${st.pin ? `<div class="field"><span class="lbl">${pinTitle}</span>
-        ${st.pin === "setup1" ? `<p class="note" style="margin:0">Akaun fisio memerlukan PIN untuk melindungi data jemaah. Pilih 6 nombor yang mudah anda ingat.</p>` : ""}
-        ${UI.pinPadHTML("pad")}</div>` : ""}
       <p class="err" id="lg-err" role="alert" ${st.msg ? "" : "hidden"}>${esc(st.msg)}</p>
-      ${st.pin ? `<button class="linkbtn" type="button" data-act="nopin">Tukar no. telefon</button>`
-        : `<button class="btn block" id="lg-go" type="button">Masuk</button>`}
-      ${st.pin === "enter" ? `<div class="info"><b>Fisio lupa PIN?</b> Dalam Google Sheet, tab USERS, kosongkan sel <b>pinHash</b> akaun anda. Kemudian log masuk semula untuk cipta PIN baharu.</div>` : ""}
+      <button class="btn block" id="lg-go" type="button">Masuk</button>
     </div>`;
   }
 
@@ -103,50 +94,27 @@
   function render() {
     app.innerHTML = `<section class="screen">${hero}${st.mode === "login" ? vLogin() : vReg()}${st.mode === "login" ? cfgWarn() : ""}</section>`;
     if (st.mode !== "login") return;
-    const padEl = $("#pad");
-    if (padEl) {
-      const pad = UI.PinPad(padEl, { onComplete: v => onPin(v, pad), onChange: () => { $("#lg-err").hidden = true; } });
-    } else {
-      $("#lg-go").onclick = () => doLogin();
-      const tel = $("#lg-tel");
-      tel.addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
-      if (!tel.value) tel.focus();
-    }
+    $("#lg-go").onclick = () => doLogin();
+    const tel = $("#lg-tel");
+    tel.addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+    if (!tel.value) tel.focus();
   }
 
   function showErr(id, msg) { const e = $(id); e.textContent = msg; e.hidden = false; }
 
-  function onPin(v, pad) {
-    if (st.pin === "setup1") {
-      if (/^(\d)\1{5}$/.test(v) || ["123456", "654321", "012345", "543210"].includes(v)) { pad.error(); showErr("#lg-err", "PIN terlalu mudah diteka. Sila pilih PIN lain."); return; }
-      st.pin1 = v; st.pin = "setup2"; st.msg = ""; render(); return;
-    }
-    if (st.pin === "setup2" && v !== st.pin1) { st.pin = "setup1"; st.pin1 = ""; st.msg = "PIN tidak sama. Sila cipta semula."; render(); return; }
-    doLogin(v, pad);
-  }
-
-  async function doLogin(pin, pad) {
+  async function doLogin() {
     if (st.busy) return;
     const telefon = $("#lg-tel").value.replace(/\D/g, "");
     if (telefon.length < 9) { showErr("#lg-err", "Sila isi no. telefon yang betul."); $("#lg-tel").focus(); return; }
     st.busy = true; st.phone = telefon;
-    const btn = $("#lg-go");
-    if (btn) { btn.disabled = true; btn.innerHTML = `<span class="spinner sm"></span> Sedang log masuk…`; }
-    if (pad) pad.busy(true);
+    const btn = $("#lg-go"); btn.disabled = true; btn.innerHTML = `<span class="spinner sm"></span> Sedang log masuk…`;
     try {
-      const d = await API.call("login", pin ? { telefon, pin } : { telefon });
+      const d = await API.call("login", { telefon });
       API.LS.set(K_PHONE, telefon);
       API.setSession(d.token, d.user, d.sheetUrl);
       location.replace(d.user.role === "fisio" ? "fisio.html" : "app.html");
     } catch (err) {
-      st.busy = false;
-      if (err.code === "PIN_REQUIRED" || err.code === "PIN_SETUP") {
-        const firstAsk = !st.pin;
-        st.pin = err.code === "PIN_SETUP" ? "setup1" : "enter";
-        st.msg = firstAsk ? "" : err.message; render(); return;
-      }
-      if (pad) { pad.busy(false); pad.error(); }
-      if (btn) { btn.disabled = false; btn.textContent = "Masuk"; }
+      st.busy = false; btn.disabled = false; btn.textContent = "Masuk";
       showErr("#lg-err", err.message);
     }
   }
@@ -173,13 +141,12 @@
 
   app.addEventListener("click", e => {
     const m = e.target.closest("[data-mode]");
-    if (m) { st.mode = m.dataset.mode; st.step = 1; st.pin = null; st.msg = ""; render(); return; }
+    if (m) { st.mode = m.dataset.mode; st.step = 1; st.msg = ""; render(); return; }
     const j = e.target.closest("#rg-j button");
     if (j) { st.reg.jantina = j.dataset.j; document.querySelectorAll("#rg-j button").forEach(b => b.setAttribute("aria-pressed", b === j)); return; }
     const a = e.target.closest("[data-act]");
     if (!a) return;
     if (a.dataset.act === "regback") { st.step = 1; st.msg = ""; render(); }
-    if (a.dataset.act === "nopin") { st.pin = null; st.pin1 = ""; st.msg = ""; render(); }
   });
 
   // Dropdown berantai: Negeri → Bandar → Lokasi → Tarikh (pilihan tunggal dipilih automatik)

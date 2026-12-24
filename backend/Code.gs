@@ -12,8 +12,6 @@
 /* ===================== KONFIGURASI ===================== */
 var TZ = 'Asia/Kuala_Lumpur';
 var SESSION_DAYS = 30;
-var MAX_FAIL = 5;          // cubaan PIN salah sebelum dikunci
-var LOCK_MIN = 15;         // minit dikunci
 var MSG_AUTH = 'Sesi tamat. Sila log masuk semula.';
 
 var SHEET_DEF = {
@@ -64,8 +62,6 @@ var ITEMS = {
   }
 };
 var TEST_IDS = Object.keys(ITEMS.test);
-var WEAK_PINS = ['000000', '111111', '222222', '333333', '444444', '555555', '666666', '777777', '888888',
-  '999999', '123456', '654321', '012345', '543210'];
 
 /* ===================== SETUP (run sekali) ===================== */
 function setup() {
@@ -98,7 +94,6 @@ function setup() {
     if (s && s.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(s);
   });
 
-  pepper_();
   Logger.log('Setup selesai. Tab USERS, RECORDS dan SESSIONS sedia. Sekarang Deploy → New deployment → Web app.');
 }
 
@@ -167,39 +162,12 @@ function cleanKursus_(req) {
   return { negeri: t(req.negeri, 'negeri'), bandar: t(req.bandar, 'bandar'), lokasi: t(req.lokasiKursus, 'lokasi'), tarikh: tarikh };
 }
 
-// Jemaah: log masuk dengan no. telefon sahaja. Fisio: no. telefon + PIN 6 digit
-// (PIN dicipta pada log masuk pertama; kosongkan pinHash dalam tab USERS untuk set semula).
+// Semua akaun (jemaah & fisio): log masuk dengan no. telefon sahaja
 function login_(req) {
   var telefon = normPhone_(req.telefon);
   if (!telefon) fail_('No. telefon tidak sah.');
   var u = findUserByPhone_(telefon);
   if (!u) fail_('No. telefon ini belum didaftarkan. Sila tekan "Daftar baharu".');
-
-  if (isFisio_(u)) {
-    var pin = String(req.pin || '');
-    var hasPin = String(u.pinHash || '').trim() && String(u.salt || '').trim();
-    if (!hasPin) {
-      if (!pin) fail_('Akaun fisio: sila cipta PIN 6 digit.', 'PIN_SETUP');
-      checkPin_(pin);
-      withLock_(function () {
-        var row = findRow_('USERS', 'userId', String(u.userId));
-        var sh = sheet_('USERS'), h = headers_(sh), salt = uuid_();
-        sh.getRange(row, h.indexOf('pinHash') + 1).setValue(hashPin_(pin, salt));
-        sh.getRange(row, h.indexOf('salt') + 1).setValue(salt);
-      });
-    } else {
-      if (!pin) fail_('Akaun fisio: sila masukkan PIN.', 'PIN_REQUIRED');
-      if (!/^\d{6}$/.test(pin)) fail_('PIN mesti 6 digit.', 'PIN_REQUIRED');
-      var cache = CacheService.getScriptCache(), fk = 'fail_' + telefon, fails = Number(cache.get(fk) || 0);
-      if (fails >= MAX_FAIL) fail_('Terlalu banyak cubaan salah. Cuba lagi selepas ' + LOCK_MIN + ' minit.', 'PIN_REQUIRED');
-      if (hashPin_(pin, String(u.salt)) !== String(u.pinHash)) {
-        cache.put(fk, String(fails + 1), LOCK_MIN * 60);
-        var left = MAX_FAIL - fails - 1;
-        fail_('PIN salah.' + (left > 0 ? ' Baki cubaan: ' + left + '.' : ' Akaun dikunci ' + LOCK_MIN + ' minit.'), 'PIN_REQUIRED');
-      }
-      cache.remove(fk);
-    }
-  }
   var token = withLock_(function () {
     if (Math.random() < 0.1) purgeSessions_();
     return createSession_(String(u.userId));
@@ -411,11 +379,6 @@ function validateRecord_(r) {
   return { type: type, itemId: itemId, itemName: item.name, fase: fase, date: date, values: values, nota: nota, tambahan: tambahan };
 }
 
-function checkPin_(pin) {
-  if (!/^\d{6}$/.test(pin)) fail_('PIN mesti 6 digit nombor.');
-  if (WEAK_PINS.indexOf(pin) >= 0) fail_('PIN terlalu mudah diteka. Sila pilih PIN lain.');
-}
-
 function cleanName_(s) {
   s = String(s || '').trim().replace(/\s+/g, ' ');
   return s.length >= 2 && s.length <= 80 ? s : '';
@@ -470,18 +433,6 @@ function purgeSessions_() {
   s.sh.getRange(2, 1, s.rows.length, s.h.length).clearContent();
   if (keep.length) s.sh.getRange(2, 1, keep.length, s.h.length)
     .setValues(keep.map(function (r) { return s.h.map(function (k) { return cell_(r[k]); }); }));
-}
-
-function hashPin_(pin, salt) {
-  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, pepper_() + ':' + salt + ':' + pin, Utilities.Charset.UTF_8);
-  return bytes.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
-}
-
-function pepper_() {
-  var p = PropertiesService.getScriptProperties();
-  var v = p.getProperty('PEPPER');
-  if (!v) { v = uuid_() + uuid_(); p.setProperty('PEPPER', v); }
-  return v;
 }
 
 /* ===================== HELPER SHEET ===================== */
