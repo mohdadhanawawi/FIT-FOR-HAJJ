@@ -2,14 +2,17 @@
 (function () {
   const { $, esc, fmt, icon } = UI;
   const app = $("#app");
-  const K_FILTER = "ffh_fisio_negeri";
+  const K_FILTER = "ffh_fisio_f";
+  const { TESTS } = FFH_DATA;
+  const FKEYS = ["negeri", "bandar", "lokasiKursus", "tarikhKursus"];
+  const FLABEL = { negeri: "Negeri", bandar: "Bandar", lokasiKursus: "Lokasi", tarikhKursus: "Tarikh kursus" };
 
   if (!API.getToken()) { location.replace("index.html"); return; }
 
   const st = {
     view: "list", id: null, me: API.getUser(),
     users: null, negeri: [], today: null, usersErr: null,
-    filter: API.LS.get(K_FILTER, ""), q: "",
+    f: Object.assign({ negeri: "", bandar: "", lokasiKursus: "", tarikhKursus: "" }, (() => { const v = API.LS.get(K_FILTER, null); return v && typeof v === "object" ? v : {}; })()), q: "",
     detail: null, detailErr: null, diariTab: "ujian", weekOffset: 0,
     summary: null, summaryErr: null, summaryK: null
   };
@@ -25,8 +28,8 @@
     const [v, id] = parseHash();
     st.view = v; st.id = id;
     if (v === "detail" && (!st.detail || st.detail.user.userId !== id)) { st.detail = null; st.detailErr = null; st.weekOffset = 0; loadDetail(id); }
-    if (v === "summary" && st.summaryK !== st.filter) loadSummary();
-    if (v === "list" && !st.users) loadUsers();
+    if (v === "summary" && st.summaryK !== fKey()) loadSummary();
+    if ((v === "list" || v === "summary") && !st.users) loadUsers();
     render(); window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", onRoute);
@@ -37,9 +40,8 @@
     try {
       const d = await API.call("listUsers");
       st.users = d.users; st.negeri = d.negeri || []; st.today = d.today;
-      if (st.filter && !st.negeri.includes(st.filter)) st.filter = "";
     } catch (err) { if (!handleAuth(err)) st.usersErr = err.message; }
-    if (st.view === "list") render();
+    if (st.view === "list" || st.view === "summary") render();
   }
   async function loadDetail(id) {
     try { st.detail = await API.call("getUserRecords", { userId: id }); }
@@ -47,9 +49,9 @@
     if (st.view === "detail" && st.id === id) render();
   }
   async function loadSummary() {
-    st.summary = null; st.summaryErr = null; st.summaryK = st.filter;
-    const k = st.filter;
-    try { const d = await API.call("groupSummary", { negeri: k }); if (st.summaryK === k) st.summary = d; }
+    const k = fKey();
+    st.summary = null; st.summaryErr = null; st.summaryK = k;
+    try { const d = await API.call("groupSummary", Object.assign({}, st.f)); if (st.summaryK === k) st.summary = d; }
     catch (err) { if (!handleAuth(err)) st.summaryErr = err.message; }
     if (st.view === "summary") render();
   }
@@ -69,23 +71,55 @@
       <a class="btn sm ${st.view === "summary" ? "navy" : "ghost"}" href="#/ringkasan">Ringkasan</a>
     </div>`;
   }
-  function kumpSelect(id) {
-    return `<div class="field"><label for="${id}">Negeri kursus</label><select id="${id}" data-filter>
-      <option value="">Semua negeri</option>${st.negeri.map(k => `<option ${k === st.filter ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></div>`;
+  const fKey = () => JSON.stringify(FKEYS.map(k => st.f[k]));
+  const fLabel = () => FKEYS.map(k => st.f[k] && (k === "tarikhKursus" ? fmt(st.f[k]) : st.f[k])).filter(Boolean).join(" · ");
+  // Dropdown berantai Negeri → Bandar → Lokasi → Tarikh, pilihan diambil daripada jemaah yang berdaftar
+  function filterBar(extra) {
+    const us = st.users || [];
+    const sel = (k, i) => {
+      const prev = FKEYS.slice(0, i);
+      const ok = prev.every(p => st.f[p]);
+      const vals = ok ? [...new Set(us.filter(u => prev.every(p => u[p] === st.f[p])).map(u => u[k]).filter(Boolean))].sort() : [];
+      const lab = v => k === "tarikhKursus" ? fmt(v) : v;
+      return `<div class="field"><label for="f-${k}">${FLABEL[k]}</label><select id="f-${k}" data-fk="${k}" ${ok && vals.length ? "" : "disabled"}>
+        <option value="">${ok ? "Semua" : `Pilih ${FLABEL[FKEYS[i - 1]].toLowerCase()} dahulu`}</option>${vals.map(v => `<option value="${esc(v)}" ${v === st.f[k] ? "selected" : ""}>${esc(lab(v))}</option>`).join("")}</select></div>`;
+    };
+    return `<div class="card fbar">
+      <div class="fgrid">${FKEYS.map(sel).join("")}</div>
+      <div class="fgrid2">${extra || ""}
+        ${FKEYS.some(k => st.f[k]) ? `<button class="btn ghost sm" data-act="fclear">Kosongkan tapisan</button>` : ""}</div>
+    </div>`;
   }
   const pill = (n, total) => `<span class="pill ${n >= total ? "ok" : n > 0 ? "part" : ""}">${n >= total ? "✓ Siap" : `${n}/${total}`}</span>`;
 
   function filtered() {
     const q = st.q.trim().toLowerCase();
-    return (st.users || []).filter(u => (!st.filter || u.negeri === st.filter) && (!q || u.nama.toLowerCase().includes(q) || (u.telefon || "").includes(q) || [u.bandar, u.lokasiKursus].join(" ").toLowerCase().includes(q)));
+    return (st.users || []).filter(u => FKEYS.every(k => !st.f[k] || u[k] === st.f[k]) && (!q || u.nama.toLowerCase().includes(q) || (u.telefon || "").includes(q) || [u.bandar, u.lokasiKursus].join(" ").toLowerCase().includes(q)));
   }
+  // Keputusan ujian: ukuran utama setiap ujian (PRE terkini, POST terbaik)
+  const fmtV = (t, v) => t.rank.map(k => v[k] ?? "—").join("/");
+  function resCell(u, t) {
+    const r = (u.res || {})[t.id];
+    if (!r) return `<td class="res"><span class="note">—</span></td>`;
+    const a = r.pre, b = r.post;
+    let d = "";
+    if (a && b && t.rank.length === 1) {
+      const k = t.rank[0], x = Number(b.v[k]) - Number(a.v[k]);
+      if (isFinite(x)) d = ` <b class="delta ${x > 0 ? "up" : x < 0 ? "down" : ""}">${x > 0 ? "+" : ""}${+x.toFixed(1)}</b>`;
+    }
+    return `<td class="res">
+      <div><span class="tag">PRE</span> ${a ? `<b>${esc(fmtV(t, a.v))}</b>` : `<span class="note">—</span>`}</div>
+      <div><span class="tag post">POST</span> ${b ? `<b>${esc(fmtV(t, b.v))}</b>${d}${r.nPost > 1 ? ` <span class="note">(${r.nPost}×)</span>` : ""}` : `<span class="note">—</span>`}</div></td>`;
+  }
+  const TCOLS = TESTS.map(t => ({ t, h: { sitreach: "Sit &amp; Reach<br><small>cm</small>", "6mwt": "6MWT<br><small>jarak m</small>", armcurl: "Arm Curl<br><small>kanan/kiri</small>", chairstand: "Chair Stand<br><small>kali</small>", olstand: "One-Leg Stand<br><small>kanan/kiri saat</small>" }[t.id] || esc(t.name) }));
   function rowsHTML() {
     const list = filtered();
-    if (!list.length) return `<tr><td colspan="8" style="text-align:center;padding:20px" class="note">Tiada jemaah dijumpai.</td></tr>`;
+    if (!list.length) return `<tr><td colspan="${5 + TCOLS.length}" style="text-align:center;padding:20px" class="note">Tiada jemaah dijumpai.</td></tr>`;
     return list.map(u => `<tr data-uid="${esc(u.userId)}">
-      <td><button class="namebtn" data-open="${esc(u.userId)}">${esc(u.nama)}</button><br><span class="note">${esc(u.telefon)}</span></td>
-      <td class="wrap">${u.negeri ? `<b>${esc(u.bandar)}</b>, ${esc(u.negeri)}<br><span class="note">${esc(u.lokasiKursus)} · ${fmt(u.tarikhKursus)}</span>` : "—"}</td><td>${esc(u.umur)}</td><td>${u.jantina === "L" ? "L" : "P"}</td>
-      <td>${pill(u.pre, u.testTotal)}</td><td>${pill(u.post, u.testTotal)}</td>
+      <td><button class="namebtn" data-open="${esc(u.userId)}">${esc(u.nama)}</button><br><span class="note">${esc(u.umur)} thn · ${u.jantina === "L" ? "L" : "P"} · ${esc(u.telefon)}</span></td>
+      <td class="wrap lok">${u.negeri ? `<b>${esc(u.bandar)}</b>, ${esc(u.negeri)}<br><span class="note">${esc(u.lokasiKursus)} · ${fmt(u.tarikhKursus)}</span>` : "—"}</td>
+      ${TCOLS.map(c => resCell(u, c.t)).join("")}
+      <td class="siap"><div><span class="note">PRE</span> ${pill(u.pre, u.testTotal)}</div><div><span class="note">POST</span> ${pill(u.post, u.testTotal)}</div></td>
       <td><b>${u.active7}</b>/7</td><td>${fmt(u.lastLog)}</td></tr>`).join("");
   }
   function vList() {
@@ -102,17 +136,14 @@
           <div class="stat"><b>${list.filter(u => u.post >= u.testTotal).length}</b><span>POST lengkap</span></div>
           <div class="stat"><b>${list.length ? Math.round(act3 / list.length * 100) : 0}%</b><span>Aktif ≥3 hari (7 hari lepas)</span></div>
         </div>
-        <div class="card toolbar">
-          ${kumpSelect("fk")}
-          <div class="field"><label for="fq">Cari nama / telefon / lokasi</label><input type="search" id="fq" value="${esc(st.q)}" placeholder="Taip untuk cari…"></div>
-          <button class="btn ghost sm" data-act="reloadUsers">Muat semula</button>
-        </div>
-        <div class="tbl-wrap"><table class="dtable"><thead><tr><th>Nama</th><th>Lokasi kursus</th><th>Umur</th><th>Jantina</th><th>PRE siap?</th><th>POST siap?</th><th>Hari aktif (7 hari)</th><th>Log terakhir</th></tr></thead>
+        ${filterBar(`<div class="field" style="flex:1 1 260px"><label for="fq">Cari nama / telefon</label><input type="search" id="fq" value="${esc(st.q)}" placeholder="Taip untuk cari…"></div>
+          <button class="btn ghost sm" data-act="reloadUsers">Muat semula</button>`)}
+        <div class="tbl-wrap"><table class="dtable"><thead><tr><th>Nama</th><th>Lokasi kursus</th>${TCOLS.map(c => `<th>${c.h}</th>`).join("")}<th>Ujian siap</th><th>Hari aktif<br><small>7 hari</small></th><th>Log terakhir</th></tr></thead>
         <tbody id="ulist">${rowsHTML()}</tbody></table></div>
-        <p class="note" style="margin:0">PRE/POST siap = kelima-lima ujian ada rekod. Klik nama untuk lihat diari jemaah.</p>`;
+        <p class="note" style="margin:0">Keputusan: PRE = ujian pertama; POST = skor terbaik (bilangan ujian POST dalam kurungan). <span class="delta up">Hijau</span> = meningkat, <span class="delta down">merah</span> = menurun. Ujian siap = kelima-lima ujian ada rekod. Klik nama untuk diari penuh.</p>`;
     }
     return `<section class="screen">
-      <div><div class="eyebrow">Dashboard Fisio</div><h1 style="font-size:28px">Senarai Jemaah</h1></div>
+      <div><div class="eyebrow">Dashboard Fisio</div><h1 style="font-size:28px">Senarai Jemaah</h1>${fLabel() ? `<p class="note" style="margin:4px 0 0">${esc(fLabel())}</p>` : ""}</div>
       ${nav()}${body}</section>`;
   }
 
@@ -146,7 +177,7 @@
           <td class="delta ${cls}">${r.diffAvg == null ? "—" : (r.diffAvg > 0 ? "+" : "") + r.diffAvg} <span class="note">n=${r.pairN}</span></td></tr>`;
       }).join("");
       body = `
-        <div class="card toolbar" style="grid-template-columns:minmax(0,260px) auto">${kumpSelect("sk")}<button class="btn ghost sm" data-act="reloadSummary">Muat semula</button></div>
+        ${filterBar(`<button class="btn ghost sm" data-act="reloadSummary">Muat semula</button>`)}
         <div class="kpis">
           <div class="stat"><b>${s.total}</b><span>Jemaah</span></div>
           <div class="stat"><b>${s.pctActive3}%</b><span>Aktif ≥3 hari seminggu (${s.active3}/${s.total})</span></div>
@@ -159,7 +190,7 @@
         </div>`;
     }
     return `<section class="screen">
-      <div><div class="eyebrow">Dashboard Fisio</div><h1 style="font-size:28px">Ringkasan${st.filter ? " · " + esc(st.filter) : " · Semua negeri"}</h1></div>
+      <div><div class="eyebrow">Dashboard Fisio</div><h1 style="font-size:28px">Ringkasan</h1><p class="note" style="margin:4px 0 0">${fLabel() ? esc(fLabel()) : "Semua lokasi & tarikh kursus"}</p></div>
       ${nav()}${body}</section>`;
   }
 
@@ -186,12 +217,18 @@
     if (act === "reloadUsers") { st.users = null; render(); loadUsers(); }
     if (act === "reloadDetail") { st.detail = null; st.detailErr = null; render(); loadDetail(st.id); }
     if (act === "reloadSummary") { st.summaryK = null; loadSummary(); render(); }
+    if (act === "fclear") { FKEYS.forEach(k => st.f[k] = ""); applyFilter(); }
   });
+  function applyFilter() {
+    API.LS.set(K_FILTER, st.f);
+    if (st.view === "summary") { loadSummary(); render(); } else render();
+  }
   document.addEventListener("change", e => {
-    if (e.target.matches("[data-filter]")) {
-      st.filter = e.target.value; API.LS.set(K_FILTER, st.filter);
-      if (st.view === "summary") { loadSummary(); render(); } else render();
-    }
+    const k = e.target.dataset && e.target.dataset.fk;
+    if (!k) return;
+    st.f[k] = e.target.value;
+    FKEYS.slice(FKEYS.indexOf(k) + 1).forEach(x => st.f[x] = "");
+    applyFilter();
   });
   document.addEventListener("input", e => {
     if (e.target.id === "fq") { st.q = e.target.value; const b = $("#ulist"); if (b) b.innerHTML = rowsHTML(); }

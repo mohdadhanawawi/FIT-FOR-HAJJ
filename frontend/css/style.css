@@ -335,3 +335,18 @@ main>*,.screen>*{min-width:0}
 .tag.best{background:var(--good);color:#fff}
 .nextbtn{margin-top:-4px}
 .seg button:disabled{opacity:.45;text-decoration:line-through}
+
+/* dashboard fisio: tapisan berantai & keputusan ujian */
+.fbar{display:grid;gap:12px}
+.fgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.fgrid{grid-template-columns:1fr}}
+.fgrid2{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.fgrid select:disabled{opacity:.55}
+.dtable th small{font-weight:400;opacity:.8;font-size:11px}
+.dtable td.res{font-size:14px;line-height:1.7;min-width:118px}
+.dtable td.res .tag{font-size:10px;padding:1px 6px;margin-right:2px}
+.wide .top-in,.wide main{max-width:1440px}
+.dtable td.lok{min-width:230px;max-width:300px}
+.dtable td.siap{line-height:2;white-space:nowrap}
+.dtable td.siap .note{display:inline-block;width:38px;font-size:12px}

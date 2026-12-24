@@ -273,10 +273,33 @@ function listUsers_(req) {
       pre: countFase_(rs, 'PRE'), post: countFase_(rs, 'POST'), testTotal: TEST_IDS.length,
       active7: activeDays_(rs, from, today),
       nLogs: rs.filter(function (r) { return r.type === 'ex'; }).length,
-      lastLog: last
+      lastLog: last,
+      res: testResults_(rs)
     });
   }).sort(function (a, b) { return a.nama.localeCompare(b.nama); });
   return { ok: true, users: out, negeri: Object.keys(groups).sort(), today: today };
+}
+
+// Keputusan ringkas setiap ujian: PRE (terkini) & POST (terbaik)
+function testResults_(rs) {
+  var out = {};
+  TEST_IDS.forEach(function (tid) {
+    var t = rs.filter(function (r) { return r.type === 'test' && r.itemId === tid; });
+    var pick = function (fase) { var r = pickRec_(t, fase, tid); return r ? { v: r.values, d: r.date } : null; };
+    var pre = pick('PRE'), post = pick('POST');
+    if (pre || post) out[tid] = { pre: pre, post: post, nPost: t.filter(function (r) { return r.fase === 'POST'; }).length };
+  });
+  return out;
+}
+
+// Tapisan fisio: negeri, bandar, lokasiKursus, tarikhKursus (kosong = semua)
+function matchKursus_(u, req) {
+  var eq = function (a, b) { return String(a || '').trim().toUpperCase() === String(b || '').trim().toUpperCase(); };
+  if (req.negeri && !eq(u.negeri, req.negeri)) return false;
+  if (req.bandar && !eq(u.bandar, req.bandar)) return false;
+  if (req.lokasiKursus && !eq(u.lokasiKursus, req.lokasiKursus)) return false;
+  if (req.tarikhKursus && dateStr_(u.tarikhKursus) !== String(req.tarikhKursus)) return false;
+  return true;
 }
 
 function getUserRecords_(req) {
@@ -290,10 +313,7 @@ function getUserRecords_(req) {
 
 function groupSummary_(req) {
   requireFisio_(req);
-  var k = String(req.negeri || '').trim().toUpperCase();
-  var users = readAll_('USERS').rows.filter(function (u) {
-    return !isFisio_(u) && (!k || String(u.negeri || '').trim().toUpperCase() === k);
-  });
+  var users = readAll_('USERS').rows.filter(function (u) { return !isFisio_(u) && matchKursus_(u, req); });
   var byUser = recordsByUser_();
   var today = todayStr_(), from = addDays_(today, -6);
   var rows = [];
@@ -325,7 +345,7 @@ function groupSummary_(req) {
     if (countFase_(rs, 'POST') === TEST_IDS.length) postDone++;
   });
   return {
-    ok: true, negeri: k, rows: rows, total: users.length, active3: active3,
+    ok: true, rows: rows, total: users.length, active3: active3,
     pctActive3: users.length ? Math.round(active3 / users.length * 100) : 0,
     preDone: preDone, postDone: postDone, from: from, today: today
   };

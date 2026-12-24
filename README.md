@@ -121,9 +121,9 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
 - **Diari:** jadual PRE vs POST, grid mingguan dan semua log. Butang **Cetak / Simpan PDF** hasilkan borang A4 satu muka.
 
 **Fisio** (`fisio.html`, terus dibuka selepas log masuk)
-- **Senarai jemaah:** tapis ikut negeri kursus dan cari nama/telefon/lokasi. Kolum Lokasi kursus, Kolum PRE siap?, POST siap?, hari aktif 7 hari lepas dan log terakhir.
+- **Senarai jemaah:** tapis berantai ikut **negeri → bandar → lokasi → tarikh kursus**, dan cari nama/telefon. Jadual papar keputusan setiap ujian (PRE dan POST terbaik, dengan beza), status ujian siap, hari aktif 7 hari lepas dan log terakhir.
 - **Klik nama:** papar diari jemaah (paparan sahaja) dan cetak diari.
-- **Ringkasan (ikut negeri):** purata PRE vs POST setiap ujian, purata beza berpasangan, dan % jemaah aktif ≥3 hari seminggu.
+- **Ringkasan (ikut tapisan yang sama):** purata PRE vs POST setiap ujian, purata beza berpasangan, dan % jemaah aktif ≥3 hari seminggu.
 - Butang **Google Sheet ↗** di atas membuka data mentah.
 
 **Internet lemah / tiada internet:** rekod tetap "Disimpan" dan terus dipaparkan. Penanda **Belum sync (n)** muncul di atas, dan app hantar sendiri bila internet kembali (atau tekan penanda itu untuk cuba sekarang).
