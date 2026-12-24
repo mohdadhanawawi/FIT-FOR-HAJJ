@@ -9,14 +9,15 @@ Webapp persediaan fizikal jemaah haji: jemaah buat **ujian kecergasan** (PRE / P
 ```
 fit-for-hajj/
   frontend/
-    index.html      Log masuk / daftar (PIN pad besar)
+    index.html      Log masuk (no. telefon) / daftar (lokasi & tarikh kursus)
     app.html        App jemaah: Utama, Ujian, Senaman, Diari
     fisio.html      Dashboard fisio
     css/style.css
     js/config.js    ← URL Web App (anda isi)
     js/api.js       Panggilan API + cache + offline queue
     js/data.js      Senarai ujian & senaman (prosedur, medan, preskripsi)
-    js/ui.js        Fungsi dikongsi (diari, borang cetak, PIN pad)
+    js/ui.js        Fungsi dikongsi (diari, borang cetak, PIN pad fisio)
+    js/lokasi.js    Senarai negeri, bandar, lokasi & tarikh Kursus Intensif Haji
     js/login.js     Logik log masuk / daftar
     js/app.js       Logik app jemaah
     js/fisio.js     Logik dashboard fisio
@@ -81,12 +82,19 @@ Anda perlu: akaun Google, dan akaun Netlify percuma (boleh daftar guna akaun Goo
 ### Langkah 7: Cipta akaun fisio
 1. Buka URL Netlify anda, klik **Daftar baharu**, dan daftar macam jemaah biasa (guna nombor telefon anda sendiri).
 2. Buka Google Sheet, kemudian tab **USERS**. Cari baris anda dan tukar kolum **role** dari `jemaah` kepada **`fisio`**.
-3. Log keluar dari app, kemudian log masuk semula. Anda akan terus dibawa ke **Dashboard Fisio**.
+3. Log keluar dari app, kemudian log masuk semula dengan no. telefon anda. App akan minta anda **cipta PIN fisio 6 digit** (dua kali). Selepas itu anda terus dibawa ke **Dashboard Fisio**.
+4. Log masuk seterusnya: no. telefon + PIN fisio. Jemaah pula log masuk dengan no. telefon sahaja.
+
+> **Fisio lupa PIN?** Dalam tab USERS, kosongkan sel **pinHash** akaun fisio tersebut. Pada log masuk seterusnya, app akan minta cipta PIN baharu.
 
 Ulang untuk setiap fisio.
 
-### Langkah 8 (pilihan): Kod kumpulan
-Jemaah tidak perlu isi kod kumpulan semasa daftar. Jika fisio mahu asingkan jemaah ikut kumpulan, isi kolum **kumpulan** dalam tab USERS secara manual (contoh `HTA-2027-A`). Dashboard fisio akan terus boleh tapis ikut kod tersebut.
+### Langkah 8: Kemas kini senarai lokasi kursus (bila jadual berubah)
+Senarai dropdown semasa daftar (Negeri → Bandar → Lokasi → Tarikh) ada dalam `frontend/js/lokasi.js`. Setiap baris ialah satu slot kursus:
+```js
+{"n": "SELANGOR", "b": "SHAH ALAM", "l": "DEWAN 1, MASJID AL-IKHLAS, SEKSYEN 13, SHAH ALAM", "t": "2027-01-24"},
+```
+`n` = negeri, `b` = bandar, `l` = lokasi, `t` = tarikh (YYYY-MM-DD). Tambah, ubah atau padam baris, kemudian upload semula frontend ke Netlify.
 
 ---
 
@@ -109,17 +117,16 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
 ## Cara guna
 
 **Jemaah**
-- **Daftar:** isi nama, umur, jantina, no. telefon, kemudian cipta PIN 6 digit (dua kali).
-- **Log masuk:** isi no. telefon, kemudian tekan PIN pada papan nombor. App akan masuk sendiri bila PIN cukup 6 digit.
-- **Lupa PIN:** hubungi fisio. Fisio boleh set PIN baharu.
+- **Daftar (2 langkah):** (1) isi nama, umur, jantina, no. telefon; (2) pilih **negeri, bandar, lokasi dan tarikh** Kursus Intensif Haji, kemudian tekan **Daftar**.
+- **Log masuk:** isi no. telefon dan tekan **Masuk**. Tiada PIN untuk jemaah.
 - **Ujian:** pilih ujian, pilih PRE/POST, isi skor, kemudian tekan **Simpan skor**. Rekod boleh di-Edit atau dipadam (tekan **Padam**, kemudian **Sahkan padam**).
 - **Senaman:** nilai preskripsi sudah terisi. Tekan **Simpan log** sahaja jika ikut preskripsi.
 - **Diari:** jadual PRE vs POST, grid mingguan dan semua log. Butang **Cetak / Simpan PDF** hasilkan borang A4 satu muka.
 
 **Fisio** (`fisio.html`, terus dibuka selepas log masuk)
-- **Senarai jemaah:** tapis ikut kod kumpulan dan cari nama/telefon. Kolum PRE siap?, POST siap?, hari aktif 7 hari lepas dan log terakhir.
-- **Klik nama:** papar diari jemaah (paparan sahaja), cetak diari, dan **Set semula PIN**.
-- **Ringkasan kumpulan:** purata PRE vs POST setiap ujian, purata beza berpasangan, dan % jemaah aktif ≥3 hari seminggu.
+- **Senarai jemaah:** tapis ikut negeri kursus dan cari nama/telefon/lokasi. Kolum Lokasi kursus, Kolum PRE siap?, POST siap?, hari aktif 7 hari lepas dan log terakhir.
+- **Klik nama:** papar diari jemaah (paparan sahaja) dan cetak diari.
+- **Ringkasan (ikut negeri):** purata PRE vs POST setiap ujian, purata beza berpasangan, dan % jemaah aktif ≥3 hari seminggu.
 - Butang **Google Sheet ↗** di atas membuka data mentah.
 
 **Internet lemah / tiada internet:** rekod tetap "Disimpan" dan terus dipaparkan. Penanda **Belum sync (n)** muncul di atas, dan app hantar sendiri bila internet kembali (atau tekan penanda itu untuk cuba sekarang).
@@ -130,7 +137,7 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
 
 | Tab | Kolum |
 |---|---|
-| `USERS` | userId, nama, umur, jantina, telefon, kumpulan, role, pinHash, salt, createdAt |
+| `USERS` | userId, nama, umur, jantina, telefon, kumpulan, role, pinHash, salt, createdAt, negeri, bandar, lokasiKursus, tarikhKursus |
 | `RECORDS` | recordId, userId, nama, kumpulan, type, itemId, itemName, fase, date, skor, jarak, hrPre, hrPeak, kanan, kiri, pushup, bilangan, ulangan, sesi, set, minit, langkah, namaSenaman, nota, createdAt, updatedAt, deleted |
 | `SESSIONS` | token, userId, expiresAt |
 
@@ -139,14 +146,15 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
 - Format lebar dan rata, jadi boleh terus disambung ke **Looker Studio** (Add data → Google Sheets → tab `RECORDS`).
 
 ## Keselamatan
-- PIN disimpan sebagai **SHA-256 (pepper + salt + PIN)**, bukan teks biasa. Pepper rahsia disimpan dalam Script Properties, bukan dalam Sheet.
-- 5 cubaan PIN salah akan mengunci akaun selama 15 minit.
+- **Jemaah log masuk dengan no. telefon sahaja.** Sesiapa yang tahu no. telefon seorang jemaah boleh buka rekod jemaah itu. Data jemaah hanya rekod kecergasan dan senaman, tetapi maklumkan jemaah supaya tidak berkongsi no. telefon mereka dengan sewenang-wenangnya.
+- **Akaun fisio wajib PIN 6 digit** kerana dashboard memaparkan nama dan no. telefon semua jemaah. PIN disimpan sebagai **SHA-256 (pepper + salt + PIN)**, bukan teks biasa; pepper dalam Script Properties, bukan dalam Sheet.
+- 5 cubaan PIN fisio salah akan mengunci akaun selama 15 minit.
 - Token log masuk sah 30 hari. Server guna `userId` dari token, bukan dari browser.
 - Akses fisio disemak di server (`role = fisio`). Semua tulisan guna `LockService`.
 - **Jangan kongsi Google Sheet** kepada orang lain kecuali fisio. Sheet mengandungi nama dan no. telefon.
 
 ## Senarai API (`doPost`, medan `action`)
-`register`, `login`, `logout`, `getMe`, `listRecords`, `addRecord`, `updateRecord`, `deleteRecord`. Untuk fisio: `listUsers`, `getUserRecords`, `groupSummary`, `resetPin`.
+`register`, `login`, `logout`, `getMe`, `listRecords`, `addRecord`, `updateRecord`, `deleteRecord`. Untuk fisio: `listUsers`, `getUserRecords`, `groupSummary`.
 Respons: `{ok:true, ...}` atau `{ok:false, error:"mesej BM"}`.
 
 ## Masalah biasa

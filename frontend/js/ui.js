@@ -136,7 +136,7 @@ window.UI = (function () {
     const tab = st.diariTab;
     return `
       <div class="card profbox"><span class="avatar">${esc(initials(u.nama))}</span><div style="flex:1;min-width:0"><h2>${esc(u.nama)}</h2>
-        <span class="note">${esc(u.umur)} tahun · ${u.jantina === "L" ? "Lelaki" : "Perempuan"}${u.kumpulan ? " · " + esc(u.kumpulan) : ""}</span></div></div>
+        <span class="note">${esc(u.umur)} tahun · ${u.jantina === "L" ? "Lelaki" : "Perempuan"}${u.negeri ? " · " + esc(u.bandar) + ", " + esc(u.negeri) : ""}</span></div></div>
       <div class="diari-actions">
         <div class="tabs" role="group" aria-label="Bahagian diari">
           <button data-act="dtab" data-tab="ujian" aria-pressed="${tab === "ujian"}">Laporan Ujian</button>
@@ -175,7 +175,8 @@ window.UI = (function () {
       <header class="ps-head">${icon.kaabah}<div><h1>DIARI SENAMAN FIT FOR HAJJ</h1><p>Komponen Persediaan Kesihatan Fizikal Jemaah Haji</p></div></header>
       <table class="ps-info"><tr><th>Nama</th><td colspan="3">${esc(u.nama)}</td></tr>
         <tr><th>Umur</th><td>${esc(u.umur)} tahun</td><th>Jantina</th><td>${u.jantina === "L" ? "Lelaki" : "Perempuan"}</td></tr>
-        <tr><th>No. telefon</th><td>${esc(u.telefon || "")}</td><th>Kod kumpulan</th><td>${esc(u.kumpulan || "")}</td></tr></table>
+        <tr><th>No. telefon</th><td>${esc(u.telefon || "")}</td><th>Tarikh kursus</th><td>${fmt(u.tarikhKursus)}</td></tr>
+        <tr><th>Lokasi kursus</th><td colspan="3">${u.negeri ? esc(`${u.lokasiKursus}, ${u.bandar}, ${u.negeri}`) : ""}</td></tr></table>
       <h2>A. Penilaian Kecergasan</h2>
       <table class="ps-t"><thead><tr><th>Ujian</th><th>Ukuran</th><th>PRE<br><small>${fmt(preD)}</small></th><th>POST (terbaik)<br><small>terakhir ${fmt(postD)}</small></th><th>Beza</th></tr></thead><tbody>${rows}</tbody></table>
       <h2>B. Rekod Aktiviti Mingguan · ${fmt(dates[0])} – ${fmt(dates[6])}</h2>

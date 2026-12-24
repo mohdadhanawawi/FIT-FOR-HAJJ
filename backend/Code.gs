@@ -17,7 +17,8 @@ var LOCK_MIN = 15;         // minit dikunci
 var MSG_AUTH = 'Sesi tamat. Sila log masuk semula.';
 
 var SHEET_DEF = {
-  USERS: ['userId', 'nama', 'umur', 'jantina', 'telefon', 'kumpulan', 'role', 'pinHash', 'salt', 'createdAt'],
+  USERS: ['userId', 'nama', 'umur', 'jantina', 'telefon', 'kumpulan', 'role', 'pinHash', 'salt', 'createdAt',
+    'negeri', 'bandar', 'lokasiKursus', 'tarikhKursus'],
   RECORDS: ['recordId', 'userId', 'nama', 'kumpulan', 'type', 'itemId', 'itemName', 'fase', 'date',
     'skor', 'jarak', 'hrPre', 'hrPeak', 'kanan', 'kiri', 'pushup', 'bilangan', 'ulangan', 'sesi', 'set',
     'minit', 'langkah', 'namaSenaman', 'nota', 'createdAt', 'updatedAt', 'deleted', 'tambahan',
@@ -27,7 +28,8 @@ var SHEET_DEF = {
 
 // Kolum yang mesti kekal teks (supaya Sheets tak tukar tarikh / buang sifar depan no. telefon)
 var TEXT_COLS = {
-  USERS: ['userId', 'nama', 'jantina', 'telefon', 'kumpulan', 'role', 'pinHash', 'salt', 'createdAt'],
+  USERS: ['userId', 'nama', 'jantina', 'telefon', 'kumpulan', 'role', 'pinHash', 'salt', 'createdAt',
+    'negeri', 'bandar', 'lokasiKursus', 'tarikhKursus'],
   RECORDS: ['recordId', 'userId', 'nama', 'kumpulan', 'type', 'itemId', 'itemName', 'fase', 'date',
     'namaSenaman', 'nota', 'createdAt', 'updatedAt', 'tambahan'],
   SESSIONS: ['token', 'userId', 'expiresAt']
@@ -125,7 +127,7 @@ function doPost(e) {
 var ACTIONS = {
   register: register_, login: login_, logout: logout_, getMe: getMe_,
   listRecords: listRecords_, addRecord: addRecord_, updateRecord: updateRecord_, deleteRecord: deleteRecord_,
-  listUsers: listUsers_, getUserRecords: getUserRecords_, groupSummary: groupSummary_, resetPin: resetPin_
+  listUsers: listUsers_, getUserRecords: getUserRecords_, groupSummary: groupSummary_
 };
 
 /* ===================== AUTH ===================== */
@@ -134,44 +136,70 @@ function register_(req) {
   var umur = Number(req.umur);
   var jantina = String(req.jantina || '').toUpperCase();
   var telefon = normPhone_(req.telefon);
-  var kumpulan = normKumpulan_(req.kumpulan);
-  var pin = String(req.pin || '');
+  var k = cleanKursus_(req);
   if (!nama) fail_('Sila isi nama penuh anda.');
   if (!(umur >= 10 && umur <= 110) || Math.floor(umur) !== umur) fail_('Umur tidak sah.');
   if (jantina !== 'L' && jantina !== 'P') fail_('Sila pilih jantina.');
   if (!telefon) fail_('No. telefon tidak sah. Contoh: 0123456789');
-  checkPin_(pin);
 
   return withLock_(function () {
     if (findUserByPhone_(telefon)) fail_('No. telefon ini sudah didaftarkan. Sila log masuk.');
-    var salt = uuid_();
     var user = {
       userId: 'U' + uuid_().slice(0, 12), nama: nama, umur: umur, jantina: jantina, telefon: telefon,
-      kumpulan: kumpulan, role: 'jemaah', pinHash: hashPin_(pin, salt), salt: salt, createdAt: nowIso_()
+      kumpulan: '', role: 'jemaah', pinHash: '', salt: '', createdAt: nowIso_(),
+      negeri: k.negeri, bandar: k.bandar, lokasiKursus: k.lokasi, tarikhKursus: k.tarikh
     };
     appendObj_('USERS', user);
     return { ok: true, token: createSession_(user.userId), user: publicUser_(user) };
   });
 }
 
+// Lokasi & tarikh Kursus Intensif Haji (dipilih dari senarai dalam js/lokasi.js)
+function cleanKursus_(req) {
+  var t = function (x, label) {
+    var v = String(x || '').trim().replace(/\s+/g, ' ');
+    if (!v) fail_('Sila pilih ' + label + ' kursus.');
+    if (v.length > 120) fail_(label + ' terlalu panjang.');
+    return v;
+  };
+  var tarikh = String(req.tarikhKursus || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tarikh)) fail_('Sila pilih tarikh kursus.');
+  return { negeri: t(req.negeri, 'negeri'), bandar: t(req.bandar, 'bandar'), lokasi: t(req.lokasiKursus, 'lokasi'), tarikh: tarikh };
+}
+
+// Jemaah: log masuk dengan no. telefon sahaja. Fisio: no. telefon + PIN 6 digit
+// (PIN dicipta pada log masuk pertama; kosongkan pinHash dalam tab USERS untuk set semula).
 function login_(req) {
   var telefon = normPhone_(req.telefon);
-  var pin = String(req.pin || '');
   if (!telefon) fail_('No. telefon tidak sah.');
-  if (!/^\d{6}$/.test(pin)) fail_('PIN mesti 6 digit.');
-  var cache = CacheService.getScriptCache();
-  var fk = 'fail_' + telefon;
-  var fails = Number(cache.get(fk) || 0);
-  if (fails >= MAX_FAIL) fail_('Terlalu banyak cubaan salah. Cuba lagi selepas ' + LOCK_MIN + ' minit, atau hubungi fisio anda.');
-
   var u = findUserByPhone_(telefon);
-  if (!u) fail_('No. telefon ini belum didaftarkan. Sila tekan "Daftar".');
-  if (hashPin_(pin, String(u.salt)) !== String(u.pinHash)) {
-    cache.put(fk, String(fails + 1), LOCK_MIN * 60);
-    var left = MAX_FAIL - fails - 1;
-    fail_('PIN salah.' + (left > 0 ? ' Baki cubaan: ' + left + '.' : ' Akaun dikunci ' + LOCK_MIN + ' minit.'));
+  if (!u) fail_('No. telefon ini belum didaftarkan. Sila tekan "Daftar baharu".');
+
+  if (isFisio_(u)) {
+    var pin = String(req.pin || '');
+    var hasPin = String(u.pinHash || '').trim() && String(u.salt || '').trim();
+    if (!hasPin) {
+      if (!pin) fail_('Akaun fisio: sila cipta PIN 6 digit.', 'PIN_SETUP');
+      checkPin_(pin);
+      withLock_(function () {
+        var row = findRow_('USERS', 'userId', String(u.userId));
+        var sh = sheet_('USERS'), h = headers_(sh), salt = uuid_();
+        sh.getRange(row, h.indexOf('pinHash') + 1).setValue(hashPin_(pin, salt));
+        sh.getRange(row, h.indexOf('salt') + 1).setValue(salt);
+      });
+    } else {
+      if (!pin) fail_('Akaun fisio: sila masukkan PIN.', 'PIN_REQUIRED');
+      if (!/^\d{6}$/.test(pin)) fail_('PIN mesti 6 digit.', 'PIN_REQUIRED');
+      var cache = CacheService.getScriptCache(), fk = 'fail_' + telefon, fails = Number(cache.get(fk) || 0);
+      if (fails >= MAX_FAIL) fail_('Terlalu banyak cubaan salah. Cuba lagi selepas ' + LOCK_MIN + ' minit.', 'PIN_REQUIRED');
+      if (hashPin_(pin, String(u.salt)) !== String(u.pinHash)) {
+        cache.put(fk, String(fails + 1), LOCK_MIN * 60);
+        var left = MAX_FAIL - fails - 1;
+        fail_('PIN salah.' + (left > 0 ? ' Baki cubaan: ' + left + '.' : ' Akaun dikunci ' + LOCK_MIN + ' minit.'), 'PIN_REQUIRED');
+      }
+      cache.remove(fk);
+    }
   }
-  cache.remove(fk);
   var token = withLock_(function () {
     if (Math.random() < 0.1) purgeSessions_();
     return createSession_(String(u.userId));
@@ -269,7 +297,7 @@ function listUsers_(req) {
   var groups = {};
   var out = users.map(function (u) {
     var rs = byUser[String(u.userId)] || [];
-    var k = String(u.kumpulan || '').trim();
+    var k = String(u.negeri || '').trim();
     if (k) groups[k] = 1;
     var last = rs.reduce(function (m, r) { return r.date > m ? r.date : m; }, '');
     return Object.assign(publicUser_(u), {
@@ -280,7 +308,7 @@ function listUsers_(req) {
       lastLog: last
     });
   }).sort(function (a, b) { return a.nama.localeCompare(b.nama); });
-  return { ok: true, users: out, kumpulan: Object.keys(groups).sort(), today: today };
+  return { ok: true, users: out, negeri: Object.keys(groups).sort(), today: today };
 }
 
 function getUserRecords_(req) {
@@ -294,9 +322,9 @@ function getUserRecords_(req) {
 
 function groupSummary_(req) {
   requireFisio_(req);
-  var k = normKumpulan_(req.kumpulan || '', true);
+  var k = String(req.negeri || '').trim().toUpperCase();
   var users = readAll_('USERS').rows.filter(function (u) {
-    return !isFisio_(u) && (!k || String(u.kumpulan || '').toUpperCase() === k);
+    return !isFisio_(u) && (!k || String(u.negeri || '').trim().toUpperCase() === k);
   });
   var byUser = recordsByUser_();
   var today = todayStr_(), from = addDays_(today, -6);
@@ -329,37 +357,10 @@ function groupSummary_(req) {
     if (countFase_(rs, 'POST') === TEST_IDS.length) postDone++;
   });
   return {
-    ok: true, kumpulan: k, rows: rows, total: users.length, active3: active3,
+    ok: true, negeri: k, rows: rows, total: users.length, active3: active3,
     pctActive3: users.length ? Math.round(active3 / users.length * 100) : 0,
     preDone: preDone, postDone: postDone, from: from, today: today
   };
-}
-
-function resetPin_(req) {
-  requireFisio_(req);
-  var id = String(req.userId || '');
-  var pin = String(req.pin || '');
-  checkPin_(pin);
-  return withLock_(function () {
-    var row = findRow_('USERS', 'userId', id);
-    if (!row) fail_('Jemaah tidak dijumpai.');
-    var sh = sheet_('USERS'), h = headers_(sh);
-    var salt = uuid_();
-    sh.getRange(row, h.indexOf('pinHash') + 1).setValue(hashPin_(pin, salt));
-    sh.getRange(row, h.indexOf('salt') + 1).setValue(salt);
-    // Tamatkan semua sesi jemaah ini
-    var s = readAll_('SESSIONS');
-    var cache = CacheService.getScriptCache();
-    for (var i = s.rows.length - 1; i >= 0; i--) {
-      if (String(s.rows[i].userId) === id) {
-        cache.remove('s_' + String(s.rows[i].token));
-        s.sh.deleteRow(s.rows[i]._row);
-      }
-    }
-    var u = readRow_('USERS', row);
-    CacheService.getScriptCache().remove('fail_' + phoneStr_(u.telefon));
-    return { ok: true, nama: String(u.nama) };
-  });
 }
 
 /* ===================== VALIDASI ===================== */
@@ -424,15 +425,6 @@ function normPhone_(x) {
   var s = String(x || '').replace(/\D/g, '');
   if (s.indexOf('60') === 0 && s.length >= 11) s = '0' + s.slice(2);
   return /^0\d{8,10}$/.test(s) ? s : '';
-}
-
-function normKumpulan_(x, lenient) {
-  var k = String(x || '').trim().toUpperCase().replace(/\s+/g, '-');
-  if (k && !/^[A-Z0-9][A-Z0-9-]{1,29}$/.test(k)) {
-    if (lenient) return '';
-    fail_('Kod kumpulan tidak sah. Contoh: HTA-2027-A');
-  }
-  return k;
 }
 
 /* ===================== SESI ===================== */
@@ -602,6 +594,8 @@ function publicUser_(u) {
   return {
     userId: String(u.userId), nama: String(u.nama).trim(), umur: Number(u.umur) || 0,
     jantina: String(u.jantina), telefon: phoneStr_(u.telefon), kumpulan: String(u.kumpulan || '').trim(),
+    negeri: String(u.negeri || '').trim(), bandar: String(u.bandar || '').trim(),
+    lokasiKursus: String(u.lokasiKursus || '').trim(), tarikhKursus: dateStr_(u.tarikhKursus),
     role: isFisio_(u) ? 'fisio' : 'jemaah'
   };
 }

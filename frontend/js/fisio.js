@@ -2,15 +2,15 @@
 (function () {
   const { $, esc, fmt, icon } = UI;
   const app = $("#app");
-  const K_FILTER = "ffh_fisio_kump";
+  const K_FILTER = "ffh_fisio_negeri";
 
   if (!API.getToken()) { location.replace("index.html"); return; }
 
   const st = {
     view: "list", id: null, me: API.getUser(),
-    users: null, kumpulan: [], today: null, usersErr: null,
+    users: null, negeri: [], today: null, usersErr: null,
     filter: API.LS.get(K_FILTER, ""), q: "",
-    detail: null, detailErr: null, diariTab: "ujian", weekOffset: 0, resetArm: false, resetBusy: false,
+    detail: null, detailErr: null, diariTab: "ujian", weekOffset: 0,
     summary: null, summaryErr: null, summaryK: null
   };
 
@@ -23,7 +23,7 @@
   }
   function onRoute() {
     const [v, id] = parseHash();
-    st.view = v; st.id = id; st.resetArm = false;
+    st.view = v; st.id = id;
     if (v === "detail" && (!st.detail || st.detail.user.userId !== id)) { st.detail = null; st.detailErr = null; st.weekOffset = 0; loadDetail(id); }
     if (v === "summary" && st.summaryK !== st.filter) loadSummary();
     if (v === "list" && !st.users) loadUsers();
@@ -36,8 +36,8 @@
     st.usersErr = null;
     try {
       const d = await API.call("listUsers");
-      st.users = d.users; st.kumpulan = d.kumpulan; st.today = d.today;
-      if (st.filter && !st.kumpulan.includes(st.filter)) st.filter = "";
+      st.users = d.users; st.negeri = d.negeri || []; st.today = d.today;
+      if (st.filter && !st.negeri.includes(st.filter)) st.filter = "";
     } catch (err) { if (!handleAuth(err)) st.usersErr = err.message; }
     if (st.view === "list") render();
   }
@@ -49,7 +49,7 @@
   async function loadSummary() {
     st.summary = null; st.summaryErr = null; st.summaryK = st.filter;
     const k = st.filter;
-    try { const d = await API.call("groupSummary", { kumpulan: k }); if (st.summaryK === k) st.summary = d; }
+    try { const d = await API.call("groupSummary", { negeri: k }); if (st.summaryK === k) st.summary = d; }
     catch (err) { if (!handleAuth(err)) st.summaryErr = err.message; }
     if (st.view === "summary") render();
   }
@@ -66,25 +66,25 @@
   function nav() {
     return `<div class="ftabs tabs" role="navigation" aria-label="Menu fisio">
       <a class="btn sm ${st.view === "list" || st.view === "detail" ? "navy" : "ghost"}" href="#/">Senarai jemaah</a>
-      <a class="btn sm ${st.view === "summary" ? "navy" : "ghost"}" href="#/ringkasan">Ringkasan kumpulan</a>
+      <a class="btn sm ${st.view === "summary" ? "navy" : "ghost"}" href="#/ringkasan">Ringkasan</a>
     </div>`;
   }
   function kumpSelect(id) {
-    return `<div class="field"><label for="${id}">Kod kumpulan</label><select id="${id}" data-filter>
-      <option value="">Semua kumpulan</option>${st.kumpulan.map(k => `<option ${k === st.filter ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></div>`;
+    return `<div class="field"><label for="${id}">Negeri kursus</label><select id="${id}" data-filter>
+      <option value="">Semua negeri</option>${st.negeri.map(k => `<option ${k === st.filter ? "selected" : ""}>${esc(k)}</option>`).join("")}</select></div>`;
   }
   const pill = (n, total) => `<span class="pill ${n >= total ? "ok" : n > 0 ? "part" : ""}">${n >= total ? "✓ Siap" : `${n}/${total}`}</span>`;
 
   function filtered() {
     const q = st.q.trim().toLowerCase();
-    return (st.users || []).filter(u => (!st.filter || u.kumpulan === st.filter) && (!q || u.nama.toLowerCase().includes(q) || (u.telefon || "").includes(q)));
+    return (st.users || []).filter(u => (!st.filter || u.negeri === st.filter) && (!q || u.nama.toLowerCase().includes(q) || (u.telefon || "").includes(q) || [u.bandar, u.lokasiKursus].join(" ").toLowerCase().includes(q)));
   }
   function rowsHTML() {
     const list = filtered();
     if (!list.length) return `<tr><td colspan="8" style="text-align:center;padding:20px" class="note">Tiada jemaah dijumpai.</td></tr>`;
     return list.map(u => `<tr data-uid="${esc(u.userId)}">
       <td><button class="namebtn" data-open="${esc(u.userId)}">${esc(u.nama)}</button><br><span class="note">${esc(u.telefon)}</span></td>
-      <td>${esc(u.kumpulan || "—")}</td><td>${esc(u.umur)}</td><td>${u.jantina === "L" ? "L" : "P"}</td>
+      <td class="wrap">${u.negeri ? `<b>${esc(u.bandar)}</b>, ${esc(u.negeri)}<br><span class="note">${esc(u.lokasiKursus)} · ${fmt(u.tarikhKursus)}</span>` : "—"}</td><td>${esc(u.umur)}</td><td>${u.jantina === "L" ? "L" : "P"}</td>
       <td>${pill(u.pre, u.testTotal)}</td><td>${pill(u.post, u.testTotal)}</td>
       <td><b>${u.active7}</b>/7</td><td>${fmt(u.lastLog)}</td></tr>`).join("");
   }
@@ -104,10 +104,10 @@
         </div>
         <div class="card toolbar">
           ${kumpSelect("fk")}
-          <div class="field"><label for="fq">Cari nama / telefon</label><input type="search" id="fq" value="${esc(st.q)}" placeholder="Taip untuk cari…"></div>
+          <div class="field"><label for="fq">Cari nama / telefon / lokasi</label><input type="search" id="fq" value="${esc(st.q)}" placeholder="Taip untuk cari…"></div>
           <button class="btn ghost sm" data-act="reloadUsers">Muat semula</button>
         </div>
-        <div class="tbl-wrap"><table class="dtable"><thead><tr><th>Nama</th><th>Kumpulan</th><th>Umur</th><th>Jantina</th><th>PRE siap?</th><th>POST siap?</th><th>Hari aktif (7 hari)</th><th>Log terakhir</th></tr></thead>
+        <div class="tbl-wrap"><table class="dtable"><thead><tr><th>Nama</th><th>Lokasi kursus</th><th>Umur</th><th>Jantina</th><th>PRE siap?</th><th>POST siap?</th><th>Hari aktif (7 hari)</th><th>Log terakhir</th></tr></thead>
         <tbody id="ulist">${rowsHTML()}</tbody></table></div>
         <p class="note" style="margin:0">PRE/POST siap = kelima-lima ujian ada rekod. Klik nama untuk lihat diari jemaah.</p>`;
     }
@@ -124,16 +124,7 @@
     return `<section class="screen">
       ${nav()}${back}
       <div><div class="eyebrow">Diari jemaah · paparan sahaja</div><h1 style="font-size:26px">${esc(u.nama)}</h1>
-        <p class="note" style="margin:4px 0 0">Tel: ${esc(u.telefon)} · ${esc(u.kumpulan || "Tiada kumpulan")}</p></div>
-      <details class="card" ${st.resetArm || st.resetBusy ? "open" : ""}>
-        <summary style="font-weight:800;cursor:pointer;min-height:32px">Set semula PIN jemaah</summary>
-        <form id="resetForm" class="form" style="margin-top:12px" novalidate>
-          <div class="field"><label for="newpin">PIN baharu (6 digit)</label><input type="tel" id="newpin" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Contoh: 482915"></div>
-          <p class="err" id="pin-err" role="alert" hidden></p>
-          <button class="btn ${st.resetArm ? "danger" : ""}" type="submit" ${st.resetBusy ? "disabled" : ""}>${st.resetBusy ? "Sedang menukar…" : st.resetArm ? "Sahkan reset PIN" : "Reset PIN"}</button>
-          <p class="note" style="margin:0">Jemaah akan dilog keluar dari semua peranti. Beritahu PIN baharu kepada jemaah secara peribadi.</p>
-        </form>
-      </details>
+        <p class="note" style="margin:4px 0 0">Tel: ${esc(u.telefon)} · ${u.negeri ? `Kursus: ${esc(u.lokasiKursus)}, ${esc(u.bandar)}, ${esc(u.negeri)} · ${fmt(u.tarikhKursus)}` : "Lokasi kursus belum diisi"}</p></div>
       ${UI.diariHTML(u, st.detail.records || [], st, { readOnly: true })}
     </section>`;
   }
@@ -141,7 +132,7 @@
   function vSummary() {
     let body;
     if (st.summaryErr) body = errBox(st.summaryErr, "reloadSummary");
-    else if (!st.summary) body = loading("Mengira ringkasan kumpulan…");
+    else if (!st.summary) body = loading("Mengira ringkasan…");
     else {
       const s = st.summary;
       const f1 = v => v == null ? "—" : String(v);
@@ -168,7 +159,7 @@
         </div>`;
     }
     return `<section class="screen">
-      <div><div class="eyebrow">Dashboard Fisio</div><h1 style="font-size:28px">Ringkasan Kumpulan${st.filter ? " · " + esc(st.filter) : ""}</h1></div>
+      <div><div class="eyebrow">Dashboard Fisio</div><h1 style="font-size:28px">Ringkasan${st.filter ? " · " + esc(st.filter) : " · Semua negeri"}</h1></div>
       ${nav()}${body}</section>`;
   }
 
@@ -205,24 +196,6 @@
   document.addEventListener("input", e => {
     if (e.target.id === "fq") { st.q = e.target.value; const b = $("#ulist"); if (b) b.innerHTML = rowsHTML(); }
   });
-  document.addEventListener("submit", async e => {
-    e.preventDefault();
-    if (e.target.id !== "resetForm") return;
-    const pin = $("#newpin").value.trim(), err = $("#pin-err");
-    if (!/^\d{6}$/.test(pin)) { err.textContent = "PIN mesti 6 digit nombor."; err.hidden = false; return; }
-    if (!st.resetArm) { st.resetArm = true; const keep = pin; render(); $("#newpin").value = keep; return; }
-    st.resetBusy = true; render(); $("#newpin").value = pin;
-    try {
-      const d = await API.call("resetPin", { userId: st.id, pin });
-      st.resetArm = false; st.resetBusy = false; render();
-      UI.toast(`PIN ${d.nama} telah ditukar`);
-    } catch (ex) {
-      st.resetBusy = false; st.resetArm = false;
-      if (handleAuth(ex)) return;
-      render(); $("#newpin").value = pin; const er = $("#pin-err"); er.textContent = ex.message; er.hidden = false;
-    }
-  });
-
   /* ---------- mula ---------- */
   (async function init() {
     app.innerHTML = loading("Menyemak akaun…");
