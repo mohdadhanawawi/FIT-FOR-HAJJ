@@ -122,7 +122,7 @@ function doPost(e) {
 var ACTIONS = {
   register: register_, login: login_, logout: logout_, getMe: getMe_,
   listRecords: listRecords_, addRecord: addRecord_, updateRecord: updateRecord_, deleteRecord: deleteRecord_,
-  listUsers: listUsers_, getUserRecords: getUserRecords_, groupSummary: groupSummary_
+  listUsers: listUsers_, getUserRecords: getUserRecords_, groupSummary: groupSummary_, exportData: exportData_
 };
 
 /* ===================== AUTH ===================== */
@@ -300,6 +300,18 @@ function matchKursus_(u, req) {
   if (req.lokasiKursus && !eq(u.lokasiKursus, req.lokasiKursus)) return false;
   if (req.tarikhKursus && dateStr_(u.tarikhKursus) !== String(req.tarikhKursus)) return false;
   return true;
+}
+
+// Muat turun (fisio): semua peserta ikut tapisan + semua rekod ujian & senaman mereka
+function exportData_(req) {
+  requireFisio_(req);
+  var users = readAll_('USERS').rows.filter(function (u) { return !isFisio_(u) && String(u.userId) && matchKursus_(u, req); });
+  var byUser = recordsByUser_();
+  var records = [];
+  users.forEach(function (u) {
+    (byUser[String(u.userId)] || []).forEach(function (r) { records.push(Object.assign({ userId: String(u.userId) }, r)); });
+  });
+  return { ok: true, users: users.map(publicUser_), records: records, today: todayStr_() };
 }
 
 function getUserRecords_(req) {

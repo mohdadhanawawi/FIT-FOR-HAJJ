@@ -3,7 +3,7 @@
   const { $, esc, fmt, icon } = UI;
   const app = $("#app");
   const K_FILTER = "ffh_fisio_f";
-  const { TESTS } = FFH_DATA;
+  const { TESTS, EXS, KOMP } = FFH_DATA;
   const FKEYS = ["negeri", "bandar", "lokasiKursus", "tarikhKursus"];
   const FLABEL = { negeri: "Negeri", bandar: "Bandar", lokasiKursus: "Lokasi", tarikhKursus: "Tarikh kursus" };
 
@@ -59,6 +59,68 @@
     if (err.code === "AUTH") { location.replace("index.html?tamat=1"); return true; }
     if (err.code === "FORBIDDEN") { st.forbidden = true; render(); return true; }
     return false;
+  }
+
+  /* ---------- muat turun CSV (dibuka terus dalam Excel) ---------- */
+  const VCOLS = [["skor", "Sit & Reach skor (cm)"], ["jarak", "6MWT jarak (m)"], ["hrPre", "HR sebelum (bpm)"], ["hrPeak", "Peak HR (bpm)"],
+    ["talkRest", "Talk test rehat (kiraan)"], ["talkEx", "Talk test exertion (kiraan)"], ["kanan", "Kanan (kali/saat)"], ["kiri", "Kiri (kali/saat)"],
+    ["pushup", "1-Minute Push-Up (kali)"], ["bilangan", "Bilangan (kali)"], ["ulangan", "Ulangan (kali)"], ["sesi", "Set hari ini - Sit & Reach"],
+    ["set", "Set"], ["minit", "Tempoh (minit)"], ["langkah", "Langkah"], ["talk", "Talk test berjalan (kiraan)"], ["talkMin", "Talk test pada minit ke-"],
+    ["rpe", "RPE (1-10)"], ["namaSenaman", "Nama senaman lain"]];
+  const RAW = v => ({ raw: v });
+  const telCell = t => t ? RAW(`="${String(t).replace(/\D/g, "")}"`) : ""; // kekalkan sifar depan dalam Excel
+  function cell(v) {
+    if (v && typeof v === "object" && "raw" in v) return v.raw;
+    let x = v == null ? "" : String(v);
+    if (/^[=+\-@\t\r]/.test(x)) x = "'" + x;             // elak formula injection
+    return /[",\r\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
+  }
+  function download(name, head, rows) {
+    const text = "\ufeff" + [head, ...rows].map(r => r.map(cell).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+    UI.toast(`${rows.length} baris dimuat turun`);
+  }
+  const fname = what => `fit-for-hajj_${what}_${[st.f.negeri, st.f.bandar, st.f.tarikhKursus].filter(Boolean).join("_").replace(/[^A-Za-z0-9_-]+/g, "-") || "semua"}_${UI.today()}.csv`;
+  const PROFIL_H = ["Nama", "No. telefon", "Umur", "Jantina", "Negeri", "Bandar", "Lokasi kursus", "Tarikh kursus"];
+  const profil = u => [u.nama, telCell(u.telefon), u.umur, u.jantina === "L" ? "Lelaki" : "Perempuan", u.negeri, u.bandar, u.lokasiKursus, u.tarikhKursus];
+  function itemLabel(r) {
+    if (r.type === "test") { const t = TESTS.find(x => x.id === r.itemId); return [`Ujian`, t ? `Komponen ${t.k}` : "", t ? t.name : r.itemId]; }
+    const e = EXS.find(x => x.id === r.itemId);
+    return ["Senaman", e && e.k ? `Komponen ${e.k}` : "Tambahan", e ? (e.id === "other" ? `Lain-lain: ${(r.values || {}).namaSenaman || ""}` : e.name) : r.itemId];
+  }
+  function recordRows(users, records) {
+    const byId = Object.fromEntries(users.map(u => [u.userId, u]));
+    return records.filter(r => byId[r.userId]).sort((a, b) => (byId[a.userId].nama.localeCompare(byId[b.userId].nama)) || String(a.date).localeCompare(String(b.date)))
+      .map(r => [...profil(byId[r.userId]), ...itemLabel(r), r.fase || "", r.date, ...VCOLS.map(([k]) => (r.values || {})[k] ?? ""),
+        (r.tambahan || []).join("; "), r.nota || "", r.createdAt ? String(r.createdAt).slice(0, 10) : ""]);
+  }
+  const RECORD_H = [...PROFIL_H, "Jenis", "Komponen", "Ujian / Senaman", "Fasa", "Tarikh", ...VCOLS.map(c => c[1]), "Senaman tambahan (intensiti)", "Nota / Catatan", "Direkod pada"];
+
+  function dlPeserta() {
+    const list = filtered();
+    const tcols = []; TESTS.forEach(t => t.rank.forEach(k => { const f = t.fields.find(x => x.key === k); tcols.push({ t, k, lab: `${t.name} ${f.label} (${f.unit})` }); }));
+    const head = [...PROFIL_H, "PRE siap (/5)", "POST siap (/5)", "Hari aktif 7 hari lepas", "Jumlah log senaman", "Log terakhir",
+      ...tcols.flatMap(c => [`${c.lab} PRE`, `${c.lab} POST terbaik`])];
+    const rows = list.map(u => [...profil(u), u.pre, u.post, u.active7, u.nLogs, u.lastLog || "",
+      ...tcols.flatMap(c => { const r = (u.res || {})[c.t.id] || {}; return [r.pre ? r.pre.v[c.k] ?? "" : "", r.post ? r.post.v[c.k] ?? "" : ""]; })]);
+    download(fname("peserta"), head, rows);
+  }
+  async function dlRekod(btn) {
+    const ids = new Set(filtered().map(u => u.userId));
+    const old = btn.textContent; btn.disabled = true; btn.innerHTML = `<span class="spinner sm"></span> Menyediakan…`;
+    try {
+      const d = await API.call("exportData", Object.assign({}, st.f), { timeout: 60000 });
+      const users = d.users.filter(u => ids.has(u.userId));
+      download(fname("semua-rekod"), RECORD_H, recordRows(users, d.records));
+    } catch (err) { if (!handleAuth(err)) UI.toast("Gagal memuat turun: " + err.message, "err"); }
+    finally { btn.disabled = false; btn.textContent = old; }
+  }
+  function dlSatu() {
+    const u = st.detail.user;
+    download(`fit-for-hajj_${u.nama.replace(/[^A-Za-z0-9]+/g, "-")}_${UI.today()}.csv`, RECORD_H,
+      recordRows([u], (st.detail.records || []).map(r => Object.assign({ userId: u.userId }, r))));
   }
 
   /* ---------- views ---------- */
@@ -137,7 +199,9 @@
           <div class="stat"><b>${list.length ? Math.round(act3 / list.length * 100) : 0}%</b><span>Aktif ≥3 hari (7 hari lepas)</span></div>
         </div>
         ${filterBar(`<div class="field" style="flex:1 1 260px"><label for="fq">Cari nama / telefon</label><input type="search" id="fq" value="${esc(st.q)}" placeholder="Taip untuk cari…"></div>
-          <button class="btn ghost sm" data-act="reloadUsers">Muat semula</button>`)}
+          <button class="btn ghost sm" data-act="reloadUsers">Muat semula</button>
+          <button class="btn navy sm" data-act="dlPeserta" ${list.length ? "" : "disabled"}>Muat turun peserta (CSV)</button>
+          <button class="btn navy sm" data-act="dlRekod" ${list.length ? "" : "disabled"}>Muat turun semua rekod ujian &amp; senaman (CSV)</button>`)}
         <div class="tbl-wrap"><table class="dtable"><thead><tr><th>Nama</th><th>Lokasi kursus</th>${TCOLS.map(c => `<th>${c.h}</th>`).join("")}<th>Ujian siap</th><th>Hari aktif<br><small>7 hari</small></th><th>Log terakhir</th></tr></thead>
         <tbody id="ulist">${rowsHTML()}</tbody></table></div>
         <p class="note" style="margin:0">Keputusan: PRE = ujian pertama; POST = skor terbaik (bilangan ujian POST dalam kurungan). <span class="delta up">Hijau</span> = meningkat, <span class="delta down">merah</span> = menurun. Ujian siap = kelima-lima ujian ada rekod. Klik nama untuk diari penuh.</p>`;
@@ -151,12 +215,23 @@
     const back = `<a class="back" href="#/" style="text-decoration:none">${icon.back} Senarai jemaah</a>`;
     if (st.detailErr) return `<section class="screen">${back}${errBox(st.detailErr, "reloadDetail")}</section>`;
     if (!st.detail) return `<section class="screen">${back}${loading("Memuatkan diari jemaah…")}</section>`;
-    const u = st.detail.user;
+    const u = st.detail.user, rs = st.detail.records || [];
+    const tests = rs.filter(r => r.type === "test"), exs = rs.filter(r => r.type === "ex");
+    const days = new Set(exs.map(r => r.date)).size;
+    const last = rs.reduce((m, r) => r.date > m ? r.date : m, "");
     return `<section class="screen">
       ${nav()}${back}
-      <div><div class="eyebrow">Diari jemaah · paparan sahaja</div><h1 style="font-size:26px">${esc(u.nama)}</h1>
+      <div class="formhead"><div><div class="eyebrow">Diari jemaah · paparan sahaja</div><h1 style="font-size:26px">${esc(u.nama)}</h1></div>
+        <button class="btn navy sm" data-act="dlSatu" ${rs.length ? "" : "disabled"}>Muat turun rekod peserta (CSV)</button></div>
         <p class="note" style="margin:4px 0 0">Tel: ${esc(u.telefon)} · ${u.negeri ? `Kursus: ${esc(u.lokasiKursus)}, ${esc(u.bandar)}, ${esc(u.negeri)} · ${fmt(u.tarikhKursus)}` : "Lokasi kursus belum diisi"}</p></div>
-      ${UI.diariHTML(u, st.detail.records || [], st, { readOnly: true })}
+      <div class="kpis">
+        <div class="stat"><b>${tests.length}</b><span>Rekod ujian (PRE ${tests.filter(r => r.fase === "PRE").length} · POST ${tests.filter(r => r.fase === "POST").length})</span></div>
+        <div class="stat"><b>${exs.length}</b><span>Log senaman</span></div>
+        <div class="stat"><b>${days}</b><span>Hari bersenam (keseluruhan)</span></div>
+        <div class="stat"><b>${fmt(last)}</b><span>Rekod terakhir</span></div>
+      </div>
+      <p class="note" style="margin:0"><b>Laporan Ujian:</b> PRE vs POST terbaik dan sejarah semua ujian (termasuk HR, talk test dan catatan). <b>Rekod Senaman:</b> grid mingguan (tekan ‹ untuk minggu lepas) dan semua log senaman (termasuk senaman tambahan, intensiti, RPE dan nota).</p>
+      ${UI.diariHTML(u, rs, st, { readOnly: true })}
     </section>`;
   }
 
@@ -217,6 +292,9 @@
     if (act === "reloadUsers") { st.users = null; render(); loadUsers(); }
     if (act === "reloadDetail") { st.detail = null; st.detailErr = null; render(); loadDetail(st.id); }
     if (act === "reloadSummary") { st.summaryK = null; loadSummary(); render(); }
+    if (act === "dlPeserta") { dlPeserta(); return; }
+    if (act === "dlRekod") { dlRekod(a); return; }
+    if (act === "dlSatu") { dlSatu(); return; }
     if (act === "fclear") { FKEYS.forEach(k => st.f[k] = ""); applyFilter(); }
   });
   function applyFilter() {

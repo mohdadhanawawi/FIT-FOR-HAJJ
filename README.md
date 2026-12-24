@@ -122,7 +122,11 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
 
 **Fisio** (`fisio.html`, terus dibuka selepas log masuk)
 - **Senarai jemaah:** tapis berantai ikut **negeri → bandar → lokasi → tarikh kursus**, dan cari nama/telefon. Jadual papar keputusan setiap ujian (PRE dan POST terbaik, dengan beza), status ujian siap, hari aktif 7 hari lepas dan log terakhir.
-- **Klik nama:** papar diari jemaah (paparan sahaja) dan cetak diari.
+- **Klik nama:** semak semua rekod peserta (paparan sahaja): ringkasan bilangan ujian dan log, Laporan Ujian (PRE vs POST terbaik, sejarah semua ujian termasuk HR, talk test dan catatan) dan Rekod Senaman (grid mingguan, semua log termasuk senaman tambahan, intensiti, RPE dan nota). Boleh cetak diari dan **muat turun rekod peserta (CSV)**.
+- **Muat turun data (CSV, dibuka terus dalam Excel):** ikut tapisan dan carian semasa.
+  - *Muat turun peserta*: satu baris setiap peserta (profil, lokasi kursus, status ujian, hari aktif, keputusan PRE dan POST terbaik setiap ujian).
+  - *Muat turun semua rekod ujian & senaman*: satu baris setiap rekod (semua medan ujian dan senaman, senaman tambahan, nota).
+  - Fail mengandungi data peribadi peserta: simpan dengan selamat dan jangan kongsi di luar pasukan fisio.
 - **Ringkasan (ikut tapisan yang sama):** purata PRE vs POST setiap ujian, purata beza berpasangan, dan % jemaah aktif ≥3 hari seminggu.
 - Butang **Google Sheet ↗** di atas membuka data mentah.
 
@@ -150,7 +154,7 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
 - **Jangan kongsi Google Sheet** kepada orang lain kecuali fisio. Sheet mengandungi nama dan no. telefon.
 
 ## Senarai API (`doPost`, medan `action`)
-`register`, `login`, `logout`, `getMe`, `listRecords`, `addRecord`, `updateRecord`, `deleteRecord`. Untuk fisio: `listUsers`, `getUserRecords`, `groupSummary`.
+`register`, `login`, `logout`, `getMe`, `listRecords`, `addRecord`, `updateRecord`, `deleteRecord`. Untuk fisio: `listUsers`, `getUserRecords`, `groupSummary`, `exportData`.
 Respons: `{ok:true, ...}` atau `{ok:false, error:"mesej BM"}`.
 
 ## Masalah biasa
