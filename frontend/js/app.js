@@ -191,6 +191,22 @@
       <div class="skel"></div><div class="skel"></div></section>`;
   }
 
+  // Senaman hari ini: semak cepat aktiviti utama yang sudah / belum dilog hari ini
+  function todayCard(all) {
+    const t = today();
+    const main = EXS.filter(e => e.k);
+    const done = new Set(all.filter(r => r.type === "ex" && r.date === t).map(r => r.itemId));
+    const n = main.filter(e => done.has(e.id)).length;
+    const nx = main.find(e => !done.has(e.id));
+    return `<div class="card today">
+      <div class="formhead"><h2 style="font-size:20px">Senaman hari ini</h2><span class="pill ${n === main.length ? "ok" : n ? "part" : ""}">${n}/${main.length}</span></div>
+      <div class="today-list">${main.map(e => `<a class="today-item ${done.has(e.id) ? "on" : ""}" href="#/senaman/${e.id}">
+        <span class="tick ${done.has(e.id) ? "on" : ""}" aria-hidden="true">${done.has(e.id) ? "✓" : ""}</span>
+        <span><b>${esc(e.name)}</b><br><span class="note">Komponen ${e.k} · ${esc(KOMP[e.k].name)}</span></span></a>`).join("")}</div>
+      ${nx ? `<a class="btn block" href="#/senaman/${nx.id}">Mula: ${esc(nx.title)} ›</a>` : `<p class="note" style="margin:0;text-align:center">Tahniah! Semua aktiviti hari ini sudah dilog. 🎉</p>`}
+    </div>`;
+  }
+
   function vHome() {
     const all = recs(), exs = all.filter(r => r.type === "ex");
     const wk = mondayOf(new Date()); const wkEnd = new Date(wk); wkEnd.setDate(wk.getDate() + 6);
@@ -202,6 +218,7 @@
         <div class="stat"><b>${exs.length}</b><span>Log senaman</span></div>
         <div class="stat"><b>${daysThisWeek}/7</b><span>Hari aktif minggu ini</span></div>
       </div>
+      ${todayCard(all)}
       <div class="steps">
         <a class="step" href="#/ujian" style="text-decoration:none;color:inherit"><span class="n">1</span><span><h3>Ujian</h3><p>Buat 6 ujian kecergasan dan rekod skor PRE / POST.</p></span>${icon.chev}</a>
         <a class="step" href="#/senaman" style="text-decoration:none;color:inherit"><span class="n">2</span><span><h3>Senaman</h3><p>Ikut aktiviti setiap komponen dan log senaman harian.</p></span>${icon.chev}</a>
@@ -237,10 +254,12 @@
     return `<section class="screen">
       <a class="back" href="#/ujian" style="text-decoration:none">${icon.back} Semua ujian</a>
       <div class="dhead k${t.k}"><span class="k">Komponen ${t.k} · ${KOMP[t.k].name}</span><h1>Ujian ${esc(t.name)}</h1><p>${esc(t.purpose)}</p></div>
+      <div class="d-cols"><div class="d-left">
       <div class="sec"><h2>Peralatan</h2><div class="chips">${t.equip.map(e => `<span class="chip">${esc(e)}</span>`).join("")}</div></div>
       ${pic("ujian", t.id, "Gambar ujian " + t.name)}
       <div class="sec"><h2>Prosedur ujian</h2><ol class="proc">${t.steps.map(s => `<li><span>${esc(s)}</span></li>`).join("")}</ol></div>
       <div class="warn"><span aria-hidden="true">⚠</span><span><b>Keselamatan:</b> ${esc(t.safety)}</span></div>
+      </div><div class="d-right">
       <form class="card form ${ed ? "editing" : ""}" id="testForm" novalidate>
         <div class="formhead"><h2>${ed ? "Edit rekod " + fmt(ed.date) : "Masukkan skor ujian anda"}</h2></div>
         <div class="field"><span class="lbl">Fasa</span><div class="seg" id="fase">
@@ -254,6 +273,7 @@
         <div class="btnrow">${ed ? `<button class="btn ghost" type="button" data-act="cancelEdit">Batal</button>` : ""}<button class="btn" type="submit">${ed ? "Simpan perubahan" : "Simpan skor"}</button></div>
       </form>
       <div class="sec"><h2>Rekod anda</h2><div id="recs">${recList(list, t.fields, true, t)}</div></div>
+      </div></div>
     </section>`;
   }
 
@@ -280,9 +300,11 @@
       <a class="back" href="#/senaman" style="text-decoration:none">${icon.back} Semua aktiviti</a>
       <div class="dhead k${e.k}"><span class="k">${e.k ? `Komponen ${e.k} · ${KOMP[e.k].name}` : "Tambahan"}</span><h1>${esc(e.title)}</h1>
         <div class="rx"><span aria-hidden="true">🎯</span><span>${esc(e.rx)}</span></div></div>
+      <div class="d-cols"><div class="d-left">
       ${pic("senaman", e.id, "Gambar " + e.title)}
       <div class="sec"><h2>Cara bersenam bagi ${esc(e.cara || e.title)}</h2><ol class="proc">${e.steps.map(s => `<li><span>${esc(s)}</span></li>`).join("")}</ol></div>
       ${video(e)}
+      </div><div class="d-right">
       <form class="card form ${ed ? "editing" : ""}" id="exForm" novalidate>
         <div class="formhead"><h2>${ed ? "Edit log " + fmt(ed.date) : "Log senaman anda"}</h2></div>
         <div class="field"><label for="e-date">Tarikh</label><input type="date" id="e-date" max="${today()}" value="${ed ? ed.date : today()}"></div>
@@ -294,6 +316,7 @@
       </form>
       ${ed ? "" : nextBtn(e)}
       <div class="sec"><h2>Log terkini</h2><div id="recs">${recList(list.slice(0, 15), e.fields, false)}</div></div>
+      </div></div>
     </section>`;
   }
 

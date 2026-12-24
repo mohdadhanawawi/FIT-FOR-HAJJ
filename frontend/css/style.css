@@ -350,3 +350,96 @@ main>*,.screen>*{min-width:0}
 .dtable td.lok{min-width:230px;max-width:300px}
 .dtable td.siap{line-height:2;white-space:nowrap}
 .dtable td.siap .note{display:inline-block;width:38px;font-size:12px}
+
+/* =========================================================
+   RESPONSIF: telefon & PC
+   ========================================================= */
+.d-cols,.d-left,.d-right{display:grid;gap:18px;min-width:0}
+
+/* Utama: senaman hari ini */
+.today{display:grid;gap:12px}
+.today-list{display:grid;gap:8px}
+.today-item{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);text-decoration:none;color:var(--fg);min-height:56px}
+.today-item.on{border-color:var(--good);background:color-mix(in srgb,var(--good) 8%,var(--bg))}
+.today-item .tick{flex:none}
+
+/* Fisio: kad (telefon) vs jadual (PC) */
+.ucards{display:none;gap:12px}
+.ucard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:grid;gap:8px;cursor:pointer}
+.uc-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.uc-pills{display:grid;grid-template-columns:auto auto;gap:4px 6px;align-items:center;flex:none}
+.uc-pills .note{font-size:11px}
+.uc-res{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.uc-res th,.uc-res td{padding:5px 3px;text-align:center;border:1px solid var(--line);white-space:normal;background:none;color:var(--fg)}
+.uc-res thead th{background:var(--bg);font-family:var(--f-body);font-weight:800;font-size:11px;color:var(--muted)}
+.uc-res tbody th{width:44px;font-size:11px;background:var(--bg);color:var(--muted)}
+.uc-foot{font-size:13px}
+@media (max-width:760px){
+  .dwrap{display:none}
+  .ucards{display:grid}
+  .fgrid2 .btn{flex:1 1 100%}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpis .stat b{font-size:22px}
+  .formhead .btn{width:100%}
+}
+
+/* Telefon kecil: kemas */
+@media (max-width:440px){
+  main{gap:14px;padding-top:14px}
+  .screen{gap:14px}
+  .stats{gap:8px}
+  .stat{padding:10px 6px}
+  .stat b{font-size:22px}
+  .card{padding:14px}
+  .dhead{padding:14px}
+  .dhead h1{font-size:23px}
+}
+
+/* PC / tablet landskap */
+@media (min-width:1000px){
+  body:not(.wide) main,body:not(.wide) .top-in{max-width:1160px}
+  body:not(.wide) main{padding-bottom:56px;padding-top:24px}
+  .top-in{min-height:44px}
+  /* menu jemaah pindah ke atas */
+  nav.tabbar{position:sticky;top:calc(env(safe-area-inset-top,0px) + 64px);bottom:auto;z-index:19;border-top:0;border-bottom:1px solid var(--line);padding-bottom:0;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+  .tabbar-in{max-width:1160px;display:flex;gap:6px;padding:6px 0}
+  .tabbar a{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 18px;border-radius:12px;font-size:16px}
+  .tabbar a svg{width:22px;height:22px}
+  .tabbar a[aria-current=page]{background:var(--gold-soft)}
+  .toast{bottom:28px}
+  .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .steps{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .step{grid-template-columns:auto 1fr;align-content:start;min-height:120px}
+  .step .chev{display:none}
+  .today-list{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .today-item{flex-direction:column;text-align:center;align-items:center;padding:12px 8px}
+  .today .btn{justify-self:start;width:auto;min-width:320px}
+  /* detail ujian/senaman: maklumat kiri, borang kanan */
+  .d-cols{grid-template-columns:minmax(0,1.1fr) minmax(400px,.9fr);gap:28px;align-items:start}
+  .dhead{grid-template-columns:1fr;padding:22px 24px}
+  /* log masuk: dua lajur */
+  body.login main{max-width:1080px;padding-top:56px}
+  body.login .screen{grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+  body.login .hero{min-height:460px;display:grid;align-content:center;padding:40px 36px;position:sticky;top:32px}
+  body.login .hero h1{font-size:44px}
+  body.login .screen>.warn{grid-column:1/-1}
+  /* fisio: lebar penuh */
+  .wide main,.wide .top-in{max-width:1680px}
+  .dtable td:first-child,.dtable th:first-child{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line)}
+  .dtable th:first-child{background:var(--navy)}
+  .dtable tbody tr:hover td:first-child{background:var(--bg)}
+}
+@media print{nav.tabbar{display:none !important}}
+
+/* tapisan boleh dilipat (telefon); sentiasa terbuka di PC */
+.fsum{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px;list-style:none;font-size:16px}
+.fsum::-webkit-details-marker{display:none}
+.fsum::after{content:"▾";margin-left:auto;color:var(--muted);font-size:18px}
+.fbar[open] .fsum::after{content:"▴"}
+.fbar[open]{gap:12px}
+@media (min-width:761px){.fsum{display:none}}
+.ucard .namebtn{background:none;border:0;padding:0;font-weight:800;font-size:17px;text-align:left;color:var(--fg);text-decoration:underline;text-underline-offset:3px;min-height:32px}
+@media (max-width:560px){
+  .wide .brand>div{display:none}
+  .wide .top .iconbtn{padding:6px 10px;font-size:14px;min-height:40px}
+}

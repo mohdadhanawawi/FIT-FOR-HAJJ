@@ -146,11 +146,14 @@
       return `<div class="field"><label for="f-${k}">${FLABEL[k]}</label><select id="f-${k}" data-fk="${k}" ${ok && vals.length ? "" : "disabled"}>
         <option value="">${ok ? "Semua" : `Pilih ${FLABEL[FKEYS[i - 1]].toLowerCase()} dahulu`}</option>${vals.map(v => `<option value="${esc(v)}" ${v === st.f[k] ? "selected" : ""}>${esc(lab(v))}</option>`).join("")}</select></div>`;
     };
-    return `<div class="card fbar">
+    const nOn = FKEYS.filter(k => st.f[k]).length;
+    const open = st.fOpen ?? !window.matchMedia("(max-width:760px)").matches;
+    return `<details class="card fbar" id="fbar" ${open ? "open" : ""}>
+      <summary class="fsum"><b>Tapisan, carian &amp; muat turun</b>${nOn ? ` <span class="pill part">${nOn} tapisan</span>` : ""}</summary>
       <div class="fgrid">${FKEYS.map(sel).join("")}</div>
       <div class="fgrid2">${extra || ""}
-        ${FKEYS.some(k => st.f[k]) ? `<button class="btn ghost sm" data-act="fclear">Kosongkan tapisan</button>` : ""}</div>
-    </div>`;
+        ${nOn ? `<button class="btn ghost sm" data-act="fclear">Kosongkan tapisan</button>` : ""}</div>
+    </details>`;
   }
   const pill = (n, total) => `<span class="pill ${n >= total ? "ok" : n > 0 ? "part" : ""}">${n >= total ? "✓ Siap" : `${n}/${total}`}</span>`;
 
@@ -173,7 +176,22 @@
       <div><span class="tag">PRE</span> ${a ? `<b>${esc(fmtV(t, a.v))}</b>` : `<span class="note">—</span>`}</div>
       <div><span class="tag post">POST</span> ${b ? `<b>${esc(fmtV(t, b.v))}</b>${d}${r.nPost > 1 ? ` <span class="note">(${r.nPost}×)</span>` : ""}` : `<span class="note">—</span>`}</div></td>`;
   }
-  const TCOLS = TESTS.map(t => ({ t, h: { sitreach: "Sit &amp; Reach<br><small>cm</small>", "6mwt": "6MWT<br><small>jarak m</small>", armcurl: "Arm Curl<br><small>kanan/kiri</small>", chairstand: "Chair Stand<br><small>kali</small>", olstand: "One-Leg Stand<br><small>kanan/kiri saat</small>" }[t.id] || esc(t.name) }));
+  const SHORT = { sitreach: "S&R", "6mwt": "6MWT", armcurl: "Arm", chairstand: "Chair", olstand: "OLS" };
+  const TCOLS = TESTS.map(t => ({ t, short: SHORT[t.id] || t.name, h: { sitreach: "Sit &amp; Reach<br><small>cm</small>", "6mwt": "6MWT<br><small>jarak m</small>", armcurl: "Arm Curl<br><small>kanan/kiri</small>", chairstand: "Chair Stand<br><small>kali</small>", olstand: "One-Leg Stand<br><small>kanan/kiri saat</small>" }[t.id] || esc(t.name) }));
+  // Paparan kad (telefon)
+  function cardsHTML() {
+    const list = filtered();
+    if (!list.length) return `<div class="empty">Tiada jemaah dijumpai.</div>`;
+    return list.map(u => `<div class="ucard" data-uid="${esc(u.userId)}">
+      <div class="uc-head"><div><button class="namebtn" data-open="${esc(u.userId)}">${esc(u.nama)}</button><div class="note">${esc(u.umur)} thn · ${u.jantina === "L" ? "L" : "P"} · ${esc(u.telefon)}</div></div>
+        <div class="uc-pills"><span class="note">PRE</span> ${pill(u.pre, u.testTotal)}<span class="note">POST</span> ${pill(u.post, u.testTotal)}</div></div>
+      ${u.negeri ? `<div class="note"><b>${esc(u.bandar)}</b>, ${esc(u.negeri)} · ${esc(u.lokasiKursus)} · ${fmt(u.tarikhKursus)}</div>` : ""}
+      <table class="uc-res"><thead><tr><th></th>${TCOLS.map(c => `<th>${esc(c.short)}</th>`).join("")}</tr></thead><tbody>
+        ${["pre", "post"].map(f => `<tr><th>${f.toUpperCase()}</th>${TCOLS.map(c => { const r = (u.res || {})[c.t.id]; const x = r && r[f]; return `<td>${x ? esc(fmtV(c.t, x.v)) : "—"}</td>`; }).join("")}</tr>`).join("")}
+      </tbody></table>
+      <div class="uc-foot note">Aktif <b>${u.active7}</b>/7 hari · Log terakhir ${fmt(u.lastLog)}</div>
+    </div>`).join("");
+  }
   function rowsHTML() {
     const list = filtered();
     if (!list.length) return `<tr><td colspan="${5 + TCOLS.length}" style="text-align:center;padding:20px" class="note">Tiada jemaah dijumpai.</td></tr>`;
@@ -202,8 +220,9 @@
           <button class="btn ghost sm" data-act="reloadUsers">Muat semula</button>
           <button class="btn navy sm" data-act="dlPeserta" ${list.length ? "" : "disabled"}>Muat turun peserta (CSV)</button>
           <button class="btn navy sm" data-act="dlRekod" ${list.length ? "" : "disabled"}>Muat turun semua rekod ujian &amp; senaman (CSV)</button>`)}
-        <div class="tbl-wrap"><table class="dtable"><thead><tr><th>Nama</th><th>Lokasi kursus</th>${TCOLS.map(c => `<th>${c.h}</th>`).join("")}<th>Ujian siap</th><th>Hari aktif<br><small>7 hari</small></th><th>Log terakhir</th></tr></thead>
+        <div class="tbl-wrap dwrap"><table class="dtable"><thead><tr><th>Nama</th><th>Lokasi kursus</th>${TCOLS.map(c => `<th>${c.h}</th>`).join("")}<th>Ujian siap</th><th>Hari aktif<br><small>7 hari</small></th><th>Log terakhir</th></tr></thead>
         <tbody id="ulist">${rowsHTML()}</tbody></table></div>
+        <div class="ucards" id="ucards">${cardsHTML()}</div>
         <p class="note" style="margin:0">Keputusan: PRE = ujian pertama; POST = skor terbaik (bilangan ujian POST dalam kurungan). <span class="delta up">Hijau</span> = meningkat, <span class="delta down">merah</span> = menurun. Ujian siap = kelima-lima ujian ada rekod. Klik nama untuk diari penuh.</p>`;
     }
     return `<section class="screen">
@@ -282,7 +301,7 @@
 
   /* ---------- events ---------- */
   document.addEventListener("click", e => {
-    const o = e.target.closest("[data-open]") || e.target.closest("tr[data-uid]");
+    const o = e.target.closest("[data-open]") || e.target.closest("[data-uid]");
     if (o && !e.target.closest("a")) { location.hash = "#/jemaah/" + encodeURIComponent(o.dataset.open || o.dataset.uid); return; }
     const a = e.target.closest("[data-act]");
     if (!a) return;
@@ -297,6 +316,7 @@
     if (act === "dlSatu") { dlSatu(); return; }
     if (act === "fclear") { FKEYS.forEach(k => st.f[k] = ""); applyFilter(); }
   });
+  document.addEventListener("toggle", e => { if (e.target.id === "fbar") st.fOpen = e.target.open; }, true);
   function applyFilter() {
     API.LS.set(K_FILTER, st.f);
     if (st.view === "summary") { loadSummary(); render(); } else render();
@@ -309,7 +329,7 @@
     applyFilter();
   });
   document.addEventListener("input", e => {
-    if (e.target.id === "fq") { st.q = e.target.value; const b = $("#ulist"); if (b) b.innerHTML = rowsHTML(); }
+    if (e.target.id === "fq") { st.q = e.target.value; const b = $("#ulist"); if (b) b.innerHTML = rowsHTML(); const c = $("#ucards"); if (c) c.innerHTML = cardsHTML(); }
   });
   /* ---------- mula ---------- */
   (async function init() {
