@@ -14,7 +14,8 @@
     users: null, negeri: [], today: null, usersErr: null,
     f: Object.assign({ negeri: "", bandar: "", lokasiKursus: "", tarikhKursus: "" }, (() => { const v = API.LS.get(K_FILTER, null); return v && typeof v === "object" ? v : {}; })()), q: "",
     detail: null, detailErr: null, diariTab: "ujian", weekOffset: 0,
-    summary: null, summaryErr: null, summaryK: null
+    summary: null, summaryErr: null, summaryK: null,
+    kajian: null, kajianErr: null, kajianK: null
   };
 
   /* ---------- router ---------- */
@@ -22,6 +23,7 @@
     const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
     if (p[0] === "jemaah" && p[1]) return ["detail", decodeURIComponent(p[1])];
     if (p[0] === "ringkasan") return ["summary", null];
+    if (p[0] === "kajian") return ["kajian", null];
     return ["list", null];
   }
   function onRoute() {
@@ -29,7 +31,8 @@
     st.view = v; st.id = id;
     if (v === "detail" && (!st.detail || st.detail.user.userId !== id)) { st.detail = null; st.detailErr = null; st.weekOffset = 0; loadDetail(id); }
     if (v === "summary" && st.summaryK !== fKey()) loadSummary();
-    if ((v === "list" || v === "summary") && !st.users) loadUsers();
+    if (v === "kajian" && st.kajianK !== fKey()) loadKajian();
+    if ((v === "list" || v === "summary" || v === "kajian") && !st.users) loadUsers();
     render(); window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", onRoute);
@@ -41,7 +44,7 @@
       const d = await API.call("listUsers");
       st.users = d.users; st.negeri = d.negeri || []; st.today = d.today;
     } catch (err) { if (!handleAuth(err)) st.usersErr = err.message; }
-    if (st.view === "list" || st.view === "summary") render();
+    if (st.view === "list" || st.view === "summary" || st.view === "kajian") render();
   }
   async function loadDetail(id) {
     try { st.detail = await API.call("getUserRecords", { userId: id }); }
@@ -54,6 +57,13 @@
     try { const d = await API.call("groupSummary", Object.assign({}, st.f)); if (st.summaryK === k) st.summary = d; }
     catch (err) { if (!handleAuth(err)) st.summaryErr = err.message; }
     if (st.view === "summary") render();
+  }
+  async function loadKajian() {
+    const k = fKey();
+    st.kajian = null; st.kajianErr = null; st.kajianK = k;
+    try { const d = await API.call("listKajian", Object.assign({}, st.f)); if (st.kajianK === k) st.kajian = d; }
+    catch (err) { if (!handleAuth(err)) st.kajianErr = err.message; }
+    if (st.view === "kajian") render();
   }
   function handleAuth(err) {
     if (err.code === "AUTH") { location.replace("index.html?tamat=1"); return true; }
@@ -131,6 +141,7 @@
     return `<div class="ftabs tabs" role="navigation" aria-label="Menu fisio">
       <a class="btn sm ${st.view === "list" || st.view === "detail" ? "navy" : "ghost"}" href="#/">Senarai jemaah</a>
       <a class="btn sm ${st.view === "summary" ? "navy" : "ghost"}" href="#/ringkasan">Ringkasan</a>
+      <a class="btn sm ${st.view === "kajian" ? "navy" : "ghost"}" href="#/kajian">Kajian & Soal Selidik</a>
     </div>`;
   }
   const fKey = () => JSON.stringify(FKEYS.map(k => st.f[k]));
@@ -288,6 +299,74 @@
       ${nav()}${body}</section>`;
   }
 
+  /* ---------- Kajian & Soal Selidik ---------- */
+  const KJ = window.FFH_KAJIAN;
+  const dt = v => v ? fmt(String(v).slice(0, 10)) : "—";
+  const KJ_STATUS = p => p.consent && p.consent.active ? "Bersetuju" : p.consent && p.consent.withdrawnAt ? "Tarik diri" : "—";
+  function kjStats(list) {
+    const act = list.filter(p => p.consent && p.consent.active), done = act.filter(p => p.pemat);
+    const avg = k => { const v = done.map(p => p.pemat[k]).filter(x => x != null && x !== ""); return v.length ? Math.round(v.reduce((a, b) => a + Number(b), 0) / v.length * 10) / 10 : null; };
+    const items = KJ.items.map(i => {
+      let ag = 0, n = 0, na = 0;
+      done.forEach(p => { const v = p.pemat.answers[i.n]; if (v === "1") { ag++; n++; } else if (v === "0") n++; else if (v === "NA") na++; });
+      return { i, ag, n, na, pct: n ? Math.round(ag / n * 1000) / 10 : null };
+    });
+    return { act, done, withdrawn: list.filter(p => p.consent && p.consent.withdrawnAt).length, uAvg: avg("uPct"), aAvg: avg("aPct"), items };
+  }
+  function dlKajian() {
+    const list = st.kajian.peserta;
+    const head = [...PROFIL_H, "Status persetujuan", "Nama dalam borang", "Ketua Jabatan/Penyelia diberitahu", "Versi borang", "Tarikh persetujuan", "Tarikh tarik diri",
+      "PEMAT-P dihantar", ...KJ.items.map(i => `Item ${i.n}`), "Kebolehfahaman mata", "Kebolehfahaman maks", "Kebolehfahaman (%)",
+      "Kebolehgunaan tindakan mata", "Kebolehgunaan tindakan maks", "Kebolehgunaan tindakan (%)"];
+    const rows = list.map(p => { const c = p.consent || {}, m = p.pemat;
+      return [...profil(p), KJ_STATUS(p), c.namaPeserta || "", c.ketuaJabatan || "", c.versi || "", c.consentAt ? String(c.consentAt).slice(0, 10) : "", c.withdrawnAt ? String(c.withdrawnAt).slice(0, 10) : "",
+        m ? String(m.updatedAt).slice(0, 10) : "", ...KJ.items.map(i => m ? (m.answers[i.n] === "NA" ? "N/A" : m.answers[i.n] ?? "") : ""),
+        m ? m.uPts : "", m ? m.uMax : "", m ? m.uPct ?? "" : "", m ? m.aPts : "", m ? m.aMax : "", m ? m.aPct ?? "" : ""]; });
+    download(fname("kajian-pemat"), head, rows);
+  }
+  function vKajian() {
+    let body;
+    if (st.kajianErr) body = errBox(st.kajianErr, "reloadKajian");
+    else if (!st.kajian) body = loading("Memuatkan data kajian…");
+    else {
+      const q = st.q.trim().toLowerCase();
+      const list = st.kajian.peserta.filter(p => !q || p.nama.toLowerCase().includes(q) || String(p.telefon).includes(q));
+      const s = kjStats(list);
+      const pct = v => v == null ? "—" : v + "%";
+      const rows = list.map(p => { const m = p.pemat;
+        return `<tr data-uid="${esc(p.userId)}"><td><b>${esc(p.nama)}</b><div class="note">${esc(p.telefon)}</div></td>
+          <td class="sub">${esc([p.lokasiKursus, p.tarikhKursus ? fmt(p.tarikhKursus) : ""].filter(Boolean).join(" · ") || "—")}</td>
+          <td>${p.consent && p.consent.active ? `<span class="pill ok">Bersetuju</span>` : p.consent && p.consent.withdrawnAt ? `<span class="pill">Tarik diri</span>` : "—"}<div class="note">${dt(p.consent && p.consent.consentAt)}</div></td>
+          <td>${esc(p.consent ? p.consent.ketuaJabatan || "—" : "—")}</td>
+          <td>${m ? `<span class="pill ok">✓</span><div class="note">${dt(m.updatedAt)}</div>` : `<span class="pill part">Belum</span>`}</td>
+          <td>${m ? `<b>${pct(m.uPct)}</b> <span class="note">${m.uPts}/${m.uMax}</span>` : "—"}</td>
+          <td>${m ? `<b>${pct(m.aPct)}</b> <span class="note">${m.aPts}/${m.aMax}</span>` : "—"}</td></tr>`; }).join("");
+      let lastD = "";
+      const itemRows = s.items.map(x => { const h = x.i.d !== lastD ? `<tr class="grp"><td colspan="5">${x.i.d === "U" ? "A. Kebolehfahaman" : "B. Kebolehgunaan tindakan"}</td></tr>` : ""; lastD = x.i.d;
+        return h + `<tr><td>${x.i.n}</td><td class="sub">${esc(x.i.bm)}</td><td>${x.ag}/${x.n}</td><td>${x.na || "—"}</td><td><b>${pct(x.pct)}</b></td></tr>`; }).join("");
+      body = `
+        ${filterBar(`<button class="btn sm" data-act="dlKajian" ${list.length ? "" : "disabled"}>Muat turun data kajian (CSV)</button><button class="btn ghost sm" data-act="reloadKajian">Muat semula</button>`)}
+        <div class="kpis">
+          <div class="stat"><b>${s.act.length}</b><span>Bersetuju menyertai</span></div>
+          <div class="stat"><b>${s.done.length}</b><span>PEMAT-P dihantar</span></div>
+          <div class="stat"><b>${pct(s.uAvg)}</b><span>Purata kebolehfahaman</span></div>
+          <div class="stat"><b>${pct(s.aAvg)}</b><span>Purata kebolehgunaan tindakan</span></div>
+        </div>
+        <p class="note" style="margin:0">Bahan dinilai: <b>${esc(KJ.bahan)}</b>. ${s.withdrawn ? `${s.withdrawn} peserta telah tarik diri (jawapan mereka tidak dikira dalam purata).` : ""} Skor = (mata Setuju ÷ item dinilai, tidak termasuk N/A) × 100.</p>
+        <div class="sec"><h2>Peserta kajian</h2>
+          ${list.length ? `<div class="tbl-wrap"><table class="kj-tbl"><thead><tr><th>Nama</th><th>Lokasi kursus</th><th>Persetujuan</th><th>Ketua Jabatan diberitahu</th><th>PEMAT-P</th><th>Kebolehfahaman</th><th>Tindakan</th></tr></thead><tbody>${rows}</tbody></table></div>`
+            : `<p class="note">Belum ada peserta yang mengisi Borang Persetujuan${fLabel() ? " bagi tapisan ini" : ""}.</p>`}
+        </div>
+        ${s.done.length ? `<div class="sec"><h2>Analisis item PEMAT-P</h2>
+          <p class="note" style="margin:-4px 0 10px">% Setuju = bilangan Setuju ÷ jawapan Setuju/Tidak setuju (N/A dikecualikan). Item rendah menunjukkan bahagian bahan yang perlu ditambah baik.</p>
+          <div class="tbl-wrap"><table class="kj-items"><thead><tr><th>Item</th><th>Pernyataan</th><th>Setuju</th><th>N/A</th><th>% Setuju</th></tr></thead><tbody>${itemRows}</tbody></table></div></div>` : ""}`;
+    }
+    return `<section class="screen">
+      <div><div class="eyebrow">Dashboard Fisio</div><h1 style="font-size:28px">Kajian & Soal Selidik</h1>
+        <p class="note" style="margin:4px 0 0" lang="en">${esc(KJ.tajuk)}</p><p class="note" style="margin:2px 0 0">${fLabel() ? esc(fLabel()) : "Semua lokasi & tarikh kursus"}</p></div>
+      ${nav()}${body}</section>`;
+  }
+
   function vForbidden() {
     return `<section class="screen"><div class="card" style="display:grid;gap:12px;text-align:center">
       <h2>Akses fisio sahaja</h2><p class="note" style="margin:0">Akaun ini bukan akaun fisio. Minta pentadbir tukar <b>role</b> akaun anda kepada <b>fisio</b> dalam tab USERS di Google Sheet, kemudian log masuk semula.</p>
@@ -296,7 +375,7 @@
 
   function render() {
     if (st.forbidden) { app.innerHTML = vForbidden(); return; }
-    app.innerHTML = st.view === "detail" ? vDetail() : st.view === "summary" ? vSummary() : vList();
+    app.innerHTML = st.view === "detail" ? vDetail() : st.view === "summary" ? vSummary() : st.view === "kajian" ? vKajian() : vList();
   }
 
   /* ---------- events ---------- */
@@ -314,12 +393,14 @@
     if (act === "dlPeserta") { dlPeserta(); return; }
     if (act === "dlRekod") { dlRekod(a); return; }
     if (act === "dlSatu") { dlSatu(); return; }
+    if (act === "dlKajian") { dlKajian(); return; }
+    if (act === "reloadKajian") { st.kajianK = null; loadKajian(); render(); }
     if (act === "fclear") { FKEYS.forEach(k => st.f[k] = ""); applyFilter(); }
   });
   document.addEventListener("toggle", e => { if (e.target.id === "fbar") st.fOpen = e.target.open; }, true);
   function applyFilter() {
     API.LS.set(K_FILTER, st.f);
-    if (st.view === "summary") { loadSummary(); render(); } else render();
+    if (st.view === "summary") { loadSummary(); render(); } else if (st.view === "kajian") { loadKajian(); render(); } else render();
   }
   document.addEventListener("change", e => {
     const k = e.target.dataset && e.target.dataset.fk;

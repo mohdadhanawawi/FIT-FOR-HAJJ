@@ -21,7 +21,12 @@ var SHEET_DEF = {
     'skor', 'jarak', 'hrPre', 'hrPeak', 'kanan', 'kiri', 'pushup', 'bilangan', 'ulangan', 'sesi', 'set',
     'minit', 'langkah', 'namaSenaman', 'nota', 'createdAt', 'updatedAt', 'deleted', 'tambahan',
     'talkRest', 'talkEx', 'talk', 'talkMin', 'rpe'],
-  SESSIONS: ['token', 'userId', 'expiresAt']
+  SESSIONS: ['token', 'userId', 'expiresAt'],
+  CONSENT: ['userId', 'nama', 'telefon', 'negeri', 'bandar', 'lokasiKursus', 'tarikhKursus', 'namaPeserta',
+    'ketuaJabatan', 'versi', 'consentAt', 'withdrawnAt', 'updatedAt'],
+  PEMAT: ['userId', 'nama', 'telefon', 'negeri', 'bandar', 'lokasiKursus', 'tarikhKursus', 'bahan',
+    'i1','i2','i3','i4','i5','i6','i7','i8','i9','i10','i11','i12','i15','i16','i17','i18','i19','i20','i21','i22','i23','i24','i25','i26',
+    'uPts', 'uMax', 'uPct', 'aPts', 'aMax', 'aPct', 'createdAt', 'updatedAt']
 };
 
 // Kolum yang mesti kekal teks (supaya Sheets tak tukar tarikh / buang sifar depan no. telefon)
@@ -30,7 +35,10 @@ var TEXT_COLS = {
     'negeri', 'bandar', 'lokasiKursus', 'tarikhKursus'],
   RECORDS: ['recordId', 'userId', 'nama', 'kumpulan', 'type', 'itemId', 'itemName', 'fase', 'date',
     'namaSenaman', 'nota', 'createdAt', 'updatedAt', 'tambahan'],
-  SESSIONS: ['token', 'userId', 'expiresAt']
+  SESSIONS: ['token', 'userId', 'expiresAt'],
+  CONSENT: ['userId', 'nama', 'telefon', 'negeri', 'bandar', 'lokasiKursus', 'tarikhKursus', 'namaPeserta',
+    'ketuaJabatan', 'versi', 'consentAt', 'withdrawnAt', 'updatedAt'],
+  PEMAT: ['userId', 'nama', 'telefon', 'negeri', 'bandar', 'lokasiKursus', 'tarikhKursus', 'bahan', 'createdAt', 'updatedAt']
 };
 
 var VALUE_KEYS = ['skor', 'jarak', 'hrPre', 'hrPeak', 'kanan', 'kiri', 'pushup', 'bilangan', 'ulangan',
@@ -122,7 +130,8 @@ function doPost(e) {
 var ACTIONS = {
   register: register_, login: login_, logout: logout_, getMe: getMe_,
   listRecords: listRecords_, addRecord: addRecord_, updateRecord: updateRecord_, deleteRecord: deleteRecord_,
-  listUsers: listUsers_, getUserRecords: getUserRecords_, groupSummary: groupSummary_, exportData: exportData_
+  listUsers: listUsers_, getUserRecords: getUserRecords_, groupSummary: groupSummary_, exportData: exportData_,
+  getKajian: getKajian_, saveConsent: saveConsent_, withdrawConsent: withdrawConsent_, savePemat: savePemat_, listKajian: listKajian_
 };
 
 /* ===================== AUTH ===================== */
@@ -314,6 +323,106 @@ function exportData_(req) {
   return { ok: true, users: users.map(publicUser_), records: records, today: todayStr_() };
 }
 
+/* ===================== KAJIAN & SOAL SELIDIK ===================== */
+var KAJIAN_BAHAN = 'Pakej Pendidikan Senaman FIT FOR HAJJ';
+var KAJIAN_VERSI = 'TH2027-v1';
+// [nombor item, domain U/A, ada pilihan N/A]
+var PEMAT_ITEMS = [[1,'U',0],[2,'U',0],[3,'U',0],[4,'U',0],[5,'U',0],[6,'U',1],[7,'U',0],[8,'U',1],[9,'U',1],[10,'U',0],
+  [11,'U',1],[12,'U',1],[15,'U',0],[16,'U',1],[17,'U',1],[18,'U',1],[19,'U',1],
+  [20,'A',0],[21,'A',0],[22,'A',0],[23,'A',0],[24,'A',1],[25,'A',1],[26,'A',0]];
+
+function kursusCols_(u) {
+  return { nama: String(u.nama).trim(), telefon: phoneStr_(u.telefon), negeri: String(u.negeri || '').trim(), bandar: String(u.bandar || '').trim(),
+    lokasiKursus: String(u.lokasiKursus || '').trim(), tarikhKursus: dateStr_(u.tarikhKursus) };
+}
+function consentOut_(r) {
+  if (!r) return null;
+  return { namaPeserta: String(r.namaPeserta || ''), ketuaJabatan: String(r.ketuaJabatan || ''), versi: String(r.versi || ''),
+    consentAt: str_(r.consentAt), withdrawnAt: str_(r.withdrawnAt), active: !!str_(r.consentAt) && !str_(r.withdrawnAt) };
+}
+function pematOut_(r) {
+  if (!r) return null;
+  var ans = {};
+  PEMAT_ITEMS.forEach(function (it) { var v = r['i' + it[0]]; if (v !== '' && v != null) ans[it[0]] = String(v).toUpperCase() === 'NA' ? 'NA' : String(Number(v)); });
+  return { answers: ans, uPts: r.uPts, uMax: r.uMax, uPct: r.uPct === '' ? null : Number(r.uPct), aPts: r.aPts, aMax: r.aMax,
+    aPct: r.aPct === '' ? null : Number(r.aPct), createdAt: str_(r.createdAt), updatedAt: str_(r.updatedAt) };
+}
+function rowOf_(name, userId) { var row = findRow_(name, 'userId', String(userId)); return row ? readRow_(name, row) : null; }
+
+function getKajian_(req) {
+  var u = auth_(req);
+  return { ok: true, consent: consentOut_(rowOf_('CONSENT', u.userId)), pemat: pematOut_(rowOf_('PEMAT', u.userId)) };
+}
+
+function saveConsent_(req) {
+  var u = auth_(req);
+  if (req.agree !== true) fail_('Sila tandakan semua pernyataan persetujuan.');
+  var kj = String(req.ketuaJabatan || '');
+  if (kj !== 'Bersetuju' && kj !== 'Tidak bersetuju') fail_('Sila pilih sama ada Ketua Jabatan/Penyelia boleh diberitahu.');
+  var nm = cleanName_(req.namaPeserta);
+  if (!nm) fail_('Sila taip nama penuh anda.');
+  return withLock_(function () {
+    var row = findRow_('CONSENT', 'userId', String(u.userId)), now = nowIso_();
+    var obj = Object.assign({ userId: String(u.userId) }, kursusCols_(u), { namaPeserta: nm, ketuaJabatan: kj, versi: KAJIAN_VERSI,
+      consentAt: now, withdrawnAt: '', updatedAt: now });
+    if (row) writeObj_('CONSENT', row, obj); else appendObj_('CONSENT', obj);
+    return { ok: true, consent: consentOut_(obj) };
+  });
+}
+
+function withdrawConsent_(req) {
+  var u = auth_(req);
+  return withLock_(function () {
+    var row = findRow_('CONSENT', 'userId', String(u.userId));
+    if (!row) fail_('Tiada persetujuan untuk ditarik balik.');
+    var r = readRow_('CONSENT', row), now = nowIso_();
+    r.withdrawnAt = now; r.updatedAt = now;
+    writeObj_('CONSENT', row, r);
+    return { ok: true, consent: consentOut_(r) };
+  });
+}
+
+function savePemat_(req) {
+  var u = auth_(req);
+  var c = consentOut_(rowOf_('CONSENT', u.userId));
+  if (!c || !c.active) fail_('Sila lengkapkan Borang Persetujuan dahulu.');
+  var a = req.answers || {}, out = {}, sc = { U: [0, 0], A: [0, 0] };
+  PEMAT_ITEMS.forEach(function (it) {
+    var v = String(a[it[0]] == null ? '' : a[it[0]]).toUpperCase();
+    if (v === 'NA' && !it[2]) fail_('Item ' + it[0] + ' tiada pilihan Tidak Berkenaan.');
+    if (v !== '1' && v !== '0' && v !== 'NA') fail_('Sila jawab item ' + it[0] + '.');
+    out['i' + it[0]] = v === 'NA' ? 'NA' : Number(v);
+    if (v !== 'NA') { sc[it[1]][1]++; if (v === '1') sc[it[1]][0]++; }
+  });
+  var pct = function (x) { return x[1] ? Math.round(x[0] / x[1] * 1000) / 10 : ''; };
+  return withLock_(function () {
+    var row = findRow_('PEMAT', 'userId', String(u.userId)), now = nowIso_();
+    var old = row ? readRow_('PEMAT', row) : null;
+    var obj = Object.assign({ userId: String(u.userId) }, kursusCols_(u), { bahan: KAJIAN_BAHAN }, out, {
+      uPts: sc.U[0], uMax: sc.U[1], uPct: pct(sc.U), aPts: sc.A[0], aMax: sc.A[1], aPct: pct(sc.A),
+      createdAt: old ? str_(old.createdAt) : now, updatedAt: now });
+    if (row) writeObj_('PEMAT', row, obj); else appendObj_('PEMAT', obj);
+    return { ok: true, pemat: pematOut_(obj) };
+  });
+}
+
+// Fisio: semua peserta kajian ikut tapisan lokasi kursus
+function listKajian_(req) {
+  requireFisio_(req);
+  var users = readAll_('USERS').rows.filter(function (u) { return !isFisio_(u) && String(u.userId) && matchKursus_(u, req); });
+  var cons = {}, pem = {};
+  readAll_('CONSENT').rows.forEach(function (r) { cons[String(r.userId)] = r; });
+  readAll_('PEMAT').rows.forEach(function (r) { pem[String(r.userId)] = r; });
+  var out = [];
+  users.forEach(function (u) {
+    var id = String(u.userId);
+    if (!cons[id] && !pem[id]) return;
+    out.push(Object.assign(publicUser_(u), { consent: consentOut_(cons[id]), pemat: pematOut_(pem[id]) }));
+  });
+  out.sort(function (a, b) { return a.nama.localeCompare(b.nama); });
+  return { ok: true, peserta: out, jumlahJemaah: users.length };
+}
+
 function getUserRecords_(req) {
   requireFisio_(req);
   var id = String(req.userId || '');
@@ -470,7 +579,16 @@ function purgeSessions_() {
 /* ===================== HELPER SHEET ===================== */
 var HCACHE_ = {};
 function sheet_(name) {
-  var sh = SpreadsheetApp.getActive().getSheetByName(name);
+  var ss = SpreadsheetApp.getActive();
+  var sh = ss.getSheetByName(name);
+  if (!sh && (name === 'CONSENT' || name === 'PEMAT')) { // tab kajian dicipta sendiri kali pertama
+    sh = ss.insertSheet(name);
+    var h = SHEET_DEF[name];
+    if (sh.getMaxColumns() < h.length) sh.insertColumnsAfter(sh.getMaxColumns(), h.length - sh.getMaxColumns());
+    sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold').setBackground('#13294B').setFontColor('#FFFFFF');
+    sh.setFrozenRows(1);
+    if (sh.getMaxRows() > 1) applyTextFormat_(sh, name, h, 2, sh.getMaxRows() - 1);
+  }
   if (!sh) fail_('Tab ' + name + ' tiada dalam Google Sheet. Sila run setup() dahulu.');
   return sh;
 }

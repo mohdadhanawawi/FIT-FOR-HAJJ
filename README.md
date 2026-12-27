@@ -119,6 +119,9 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
 - **Ujian:** pilih ujian, pilih PRE/POST, isi skor, kemudian tekan **Simpan skor**. Rekod boleh di-Edit atau dipadam (tekan **Padam**, kemudian **Sahkan padam**).
 - **Senaman:** nilai preskripsi sudah terisi. Tekan **Simpan log** sahaja jika ikut preskripsi.
 - **Diari:** jadual PRE vs POST, grid mingguan dan semua log. Butang **Cetak / Simpan PDF** hasilkan borang A4 satu muka.
+- **Kajian (tab ke-5):** penyertaan penyelidikan *Development and Validation of an Exercise Education Package for Malaysian Pilgrims Undertaking the 1448H/2027 Hajj Pilgrimage*. Pilihan, tidak menjejaskan penggunaan app.
+  1. **Borang Persetujuan:** tanda kelima-lima pernyataan, pilih sama ada Ketua Jabatan/Penyelia boleh diberitahu, sahkan nama, kemudian tekan **Saya bersetuju**. Boleh cetak salinan, dan boleh **tarik diri** bila-bila masa.
+  2. **Soal Selidik PEMAT-P** (24 item, dwibahasa): dibuka hanya selepas persetujuan. Jawapan separuh disimpan dalam telefon sebagai draf. Selepas dihantar, peserta nampak skor dan boleh kemas kini jawapan.
 
 **Fisio** (`fisio.html`, terus dibuka selepas log masuk)
 - **Senarai jemaah:** tapis berantai ikut **negeri → bandar → lokasi → tarikh kursus**, dan cari nama/telefon. Jadual papar keputusan setiap ujian (PRE dan POST terbaik, dengan beza), status ujian siap, hari aktif 7 hari lepas dan log terakhir.
@@ -127,6 +130,7 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
   - *Muat turun peserta*: satu baris setiap peserta (profil, lokasi kursus, status ujian, hari aktif, keputusan PRE dan POST terbaik setiap ujian).
   - *Muat turun semua rekod ujian & senaman*: satu baris setiap rekod (semua medan ujian dan senaman, senaman tambahan, nota).
   - Fail mengandungi data peribadi peserta: simpan dengan selamat dan jangan kongsi di luar pasukan fisio.
+- **Kajian & Soal Selidik (ikut tapisan yang sama):** status persetujuan setiap peserta (bersetuju / tarik diri, Ketua Jabatan diberitahu), skor PEMAT-P (kebolehfahaman dan kebolehgunaan tindakan), purata kumpulan dan **analisis item** (% Setuju setiap item, N/A dikecualikan). Peserta yang tarik diri tidak dikira dalam purata. Butang **Muat turun data kajian (CSV)**: satu baris setiap peserta dengan jawapan semua 24 item dan skor.
 - **Ringkasan (ikut tapisan yang sama):** purata PRE vs POST setiap ujian, purata beza berpasangan, dan % jemaah aktif ≥3 hari seminggu.
 - Butang **Google Sheet ↗** di atas membuka data mentah.
 
@@ -141,6 +145,12 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
 | `USERS` | userId, nama, umur, jantina, telefon, kumpulan, role, pinHash, salt, createdAt, negeri, bandar, lokasiKursus, tarikhKursus |
 | `RECORDS` | recordId, userId, nama, kumpulan, type, itemId, itemName, fase, date, skor, jarak, hrPre, hrPeak, kanan, kiri, pushup, bilangan, ulangan, sesi, set, minit, langkah, namaSenaman, nota, createdAt, updatedAt, deleted |
 | `SESSIONS` | token, userId, expiresAt |
+| `CONSENT` | userId, nama, telefon, negeri, bandar, lokasiKursus, tarikhKursus, namaPeserta, ketuaJabatan, versi, consentAt, withdrawnAt, updatedAt |
+| `PEMAT` | userId, nama, telefon, negeri, bandar, lokasiKursus, tarikhKursus, bahan, i1–i12, i15–i26 (1 / 0 / NA), uPts, uMax, uPct, aPts, aMax, aPct, createdAt, updatedAt |
+
+- Tab `CONSENT` dan `PEMAT` **dicipta sendiri** kali pertama peserta mengisi borang (tak perlu run `setup()` semula). Satu baris setiap peserta; jawapan baharu menggantikan yang lama.
+- Skor PEMAT ikut AHRQ: (mata Setuju ÷ item dinilai, tidak termasuk N/A) × 100, dikira berasingan bagi kebolehfahaman (item 1–19) dan kebolehgunaan tindakan (item 20–26). Item 13 dan 14 hanya untuk bahan audiovisual, jadi tiada dalam PEMAT-P.
+- Teks pernyataan persetujuan dan item PEMAT-P ada dalam `frontend/js/kajian-data.js`. Jika borang dipinda oleh jawatankuasa etika penyelidikan, kemas kini fail itu dan tukar `versiPersetujuan` (dan `KAJIAN_VERSI` dalam `Code.gs`).
 
 - `type` = `test` / `ex`. `fase` = `PRE` / `POST` (ujian sahaja). `date` = `YYYY-MM-DD`.
 - Padam = `deleted = TRUE` (baris tidak dibuang). Untuk analisis, tapis `deleted = FALSE`.
@@ -154,7 +164,7 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
 - **Jangan kongsi Google Sheet** kepada orang lain kecuali fisio. Sheet mengandungi nama dan no. telefon.
 
 ## Senarai API (`doPost`, medan `action`)
-`register`, `login`, `logout`, `getMe`, `listRecords`, `addRecord`, `updateRecord`, `deleteRecord`. Untuk fisio: `listUsers`, `getUserRecords`, `groupSummary`, `exportData`.
+`register`, `login`, `logout`, `getMe`, `listRecords`, `addRecord`, `updateRecord`, `deleteRecord`. Kajian: `getKajian`, `saveConsent`, `withdrawConsent`, `savePemat`. Untuk fisio: `listUsers`, `getUserRecords`, `groupSummary`, `exportData`, `listKajian`.
 Respons: `{ok:true, ...}` atau `{ok:false, error:"mesej BM"}`.
 
 ## Masalah biasa

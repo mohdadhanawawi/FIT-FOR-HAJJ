@@ -443,3 +443,29 @@ main>*,.screen>*{min-width:0}
   .wide .brand>div{display:none}
   .wide .top .iconbtn{padding:6px 10px;font-size:14px;min-height:40px}
 }
+
+/* Kajian & Soal Selidik */
+.kj-steps{display:flex;gap:8px;flex-wrap:wrap}
+.kj-steps span{padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);font-weight:800;font-size:14px;color:var(--muted);background:var(--surface)}
+.kj-steps span.on{background:var(--good);border-color:var(--good);color:#fff}
+.kj-done{display:grid;gap:12px;border:2px solid var(--good)}
+.kj-lock{display:grid;gap:8px;opacity:.85;border-style:dashed}
+.kj-st .kj-item{align-items:flex-start;line-height:1.45;font-weight:600;font-size:16px}
+.kj-st .kj-item input{margin-top:2px}
+.kj-dom{font-size:20px;margin-top:8px;padding-top:12px;border-top:2px solid var(--line)}
+.kj-topik{margin:0;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.kj-q{border:1.5px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:6px;background:var(--bg)}
+.kj-q.done{border-color:color-mix(in srgb,var(--good) 55%,var(--line))}
+.kj-q.miss{border-color:var(--bad);box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 25%,transparent)}
+.kj-n{margin:0;font-size:12px;font-weight:800;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.kj-bm{margin:0;font-weight:700;font-size:17px;line-height:1.45}
+.kj-en{margin:0;font-size:14px;color:var(--muted);font-style:italic}
+.kj-opts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.kj-opts button{flex:1 1 130px;min-height:48px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);font-weight:800;font-size:15px;color:var(--fg);padding:8px 10px}
+.kj-opts button[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:var(--onnavy)}
+.btn.danger-out{border-color:var(--bad);color:var(--bad)}
+.tabbar-in{grid-template-columns:repeat(5,1fr)}
+.tabbar a{font-size:13px}
+@media (min-width:1000px){.tabbar a{font-size:16px}}
+.kj-items tr.grp td{background:var(--navy);color:var(--onnavy);font-weight:800}
+.kj-items td.sub{max-width:520px;white-space:normal}

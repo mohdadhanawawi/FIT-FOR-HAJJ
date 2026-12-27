@@ -21,6 +21,7 @@
     if (v === "ujian") return p[1] && TESTS.some(t => t.id === p[1]) ? ["ujianDetail", p[1]] : ["ujian", null];
     if (v === "senaman") return p[1] && EXS.some(t => t.id === p[1]) ? ["senamanDetail", p[1]] : ["senaman", null];
     if (v === "diari") return ["diari", null];
+    if (v === "kajian") return ["kajian", null];
     return ["home", null];
   }
   function onRoute() {
@@ -28,6 +29,7 @@
     const changed = v !== st.view || id !== st.id;
     st.view = v; st.id = id; st.pendingDel = null;
     if (changed) st.editing = null;
+    if (v === "kajian" && !st.kj && !st.kjLoading) loadKajian();
     render();
     if (changed) window.scrollTo(0, 0);
   }
@@ -328,6 +330,167 @@
       : `<a class="btn navy block nextbtn" href="#/diari">Selesai · Lihat Diari ›</a>`;
   }
 
+
+  /* ---------- Kajian & Soal Selidik ---------- */
+  const KJ = window.FFH_KAJIAN;
+  const kjDraftKey = () => "ffh_pemat_draft_" + me.userId;
+  async function loadKajian() {
+    st.kjLoading = true; st.kjErr = null; if (st.view === "kajian") render();
+    try {
+      const d = await API.call("getKajian");
+      st.kj = { consent: d.consent, pemat: d.pemat };
+      st.kjAns = Object.assign({}, (d.pemat && d.pemat.answers) || {}, API.LS.get(kjDraftKey(), {}) || {});
+    } catch (err) {
+      if (err.code === "AUTH") { location.replace("index.html?tamat=1"); return; }
+      st.kjErr = err.message;
+    }
+    st.kjLoading = false;
+    if (st.view === "kajian") render();
+  }
+  const fmtDT = s => s ? fmt(String(s).slice(0, 10)) : "—";
+  function kjPill(ok, txt) { return `<span class="pill ${ok ? "ok" : ""}">${esc(txt)}</span>`; }
+
+  function kjConsentHTML(c) {
+    if (c && c.active) return `<div class="card kj-done">
+      <div class="formhead"><h2 style="font-size:22px">Borang Persetujuan</h2>${kjPill(true, "✓ Bersetuju")}</div>
+      <p style="margin:0">Anda telah bersetuju menyertai penyelidikan ini pada <b>${fmtDT(c.consentAt)}</b> sebagai <b>${esc(c.namaPeserta)}</b>.</p>
+      <p class="note" style="margin:0">Ketua Jabatan/Penyelia diberitahu: <b>${esc(c.ketuaJabatan)}</b></p>
+      <div class="btnrow">
+        <button class="btn ghost sm" data-act="kjprint">${icon.print} Cetak / simpan salinan</button>
+        <button class="btn ghost sm ${st.kjWdArm ? "danger-out" : ""}" data-act="kjwithdraw">${st.kjWdArm ? "Sahkan: tarik diri" : "Tarik diri daripada penyelidikan"}</button>
+      </div>
+      ${st.kjWdArm ? `<p class="note" style="margin:0">Anda bebas menarik diri pada bila-bila masa tanpa memberi alasan. Ia tidak menjejaskan rawatan anda. Tekan sekali lagi untuk sahkan.</p>` : ""}
+    </div>`;
+    const ticks = st.kjTicks || [];
+    return `<form class="card form" id="kjConsent" novalidate>
+      <div class="formhead"><h2 style="font-size:22px">Borang Persetujuan / Keizinan Peserta</h2>${c && c.withdrawnAt ? kjPill(false, "Telah tarik diri") : ""}</div>
+      ${c && c.withdrawnAt ? `<p class="info" style="margin:0">Anda telah menarik diri pada <b>${fmtDT(c.withdrawnAt)}</b>. Anda boleh menyertai semula dengan melengkapkan borang ini.</p>` : ""}
+      <p class="note" style="margin:0">Sila baca <b>Risalah Maklumat Peserta</b> yang diberikan oleh penyelidik sebelum mengisi borang ini.</p>
+      <p style="margin:0;font-weight:800">Dengan menanda di bawah, saya mengesahkan bahawa:</p>
+      <div class="field checks kj-st">
+        ${KJ.persetujuan.map((t, i) => `<label class="kj-item"><input type="checkbox" data-kjt="${i}" ${ticks[i] ? "checked" : ""}> <span>${esc(t)}</span></label>`).join("")}
+      </div>
+      <div class="field"><span class="lbl">Saya ____ ${esc(KJ.ketuaJabatan)}</span>
+        <div class="seg" id="kj-kj"><button type="button" data-kjk="Bersetuju" aria-pressed="${st.kjKetua === "Bersetuju"}">Bersetuju</button><button type="button" data-kjk="Tidak bersetuju" aria-pressed="${st.kjKetua === "Tidak bersetuju"}">Tidak bersetuju</button></div></div>
+      <div class="field"><label for="kj-nama">Nama penuh peserta</label><input type="text" id="kj-nama" value="${esc(st.kjNama ?? me.nama)}" autocomplete="name"></div>
+      <p class="err" id="kj-err" role="alert" hidden></p>
+      <button class="btn block" type="submit" ${st.kjBusy ? "disabled" : ""}>${st.kjBusy ? "Menghantar…" : "Saya bersetuju menyertai penyelidikan ini"}</button>
+    </form>`;
+  }
+
+  function kjProgress() { const n = KJ.items.filter(i => st.kjAns[i.n]).length; return `${n}/${KJ.items.length} dijawab`; }
+  function kjPematHTML(c, p) {
+    if (!c || !c.active) return `<div class="card kj-lock"><h2 style="font-size:22px">Soal Selidik PEMAT-P</h2>
+      <p class="note" style="margin:0">Soal selidik dibuka selepas anda melengkapkan Borang Persetujuan di atas.</p></div>`;
+    if (p && !st.kjEdit) return `<div class="card kj-done">
+      <div class="formhead"><h2 style="font-size:22px">Soal Selidik PEMAT-P</h2>${kjPill(true, "✓ Dihantar")}</div>
+      <p class="note" style="margin:0">Terima kasih. Jawapan dihantar pada <b>${fmtDT(p.updatedAt)}</b>.</p>
+      <div class="kpis"><div class="stat"><b>${p.uPct ?? "—"}%</b><span>Kebolehfahaman (${p.uPts}/${p.uMax})</span></div>
+        <div class="stat"><b>${p.aPct ?? "—"}%</b><span>Kebolehgunaan tindakan (${p.aPts}/${p.aMax})</span></div></div>
+      <button class="btn ghost sm" data-act="kjedit" style="justify-self:start">Kemas kini jawapan</button></div>`;
+    let lastD = "";
+    const groups = KJ.pemat.map(g => {
+      const head = g.d !== lastD ? `<h3 class="kj-dom">${g.d === "U" ? "A. Kebolehfahaman" : "B. Kebolehgunaan tindakan"}</h3>` : ""; lastD = g.d;
+      return head + `<p class="kj-topik">${esc(g.topik)}</p>` + g.items.map(i => {
+        const v = st.kjAns[i.n];
+        const btn = (val, lab) => `<button type="button" data-kjn="${i.n}" data-kjv="${val}" aria-pressed="${v === val}">${esc(lab)}</button>`;
+        return `<div class="kj-q ${v ? "done" : ""}" id="kjq-${i.n}">
+          <p class="kj-n">Item ${i.n}</p>
+          <p class="kj-bm">${esc(i.bm)}</p>
+          <p class="kj-en" lang="en">${esc(i.en)}</p>
+          <div class="kj-opts">${btn("1", "Setuju")}${btn("0", "Tidak setuju")}${i.na ? btn("NA", "Tidak berkenaan: " + i.na) : ""}</div>
+        </div>`;
+      }).join("");
+    }).join("");
+    return `<form class="card form" id="kjPemat" novalidate>
+      <div class="formhead"><h2 style="font-size:22px">Soal Selidik PEMAT-P</h2><span class="pill part" id="kj-prog">${kjProgress()}</span></div>
+      <p class="note" style="margin:0">Nilai bahan: <b>${esc(KJ.bahan)}</b> (aplikasi, gambar, video dan arahan senaman).</p>
+      <div class="info" style="display:grid;gap:6px;font-size:15px">
+        <span>• Pilih <b>Setuju</b> jika ciri itu ada hampir sepanjang masa (80–100%). Jika boleh dibuat lebih baik, pilih <b>Tidak setuju</b>.</span>
+        <span>• Nilai berdasarkan bahan sahaja. Jawab setiap item secara berasingan.</span>
+        <span>• Pilih <b>Tidak berkenaan</b> hanya jika pilihan itu ada.</span></div>
+      ${groups}
+      <p class="err" id="kjp-err" role="alert" hidden></p>
+      <div class="btnrow">${p ? `<button class="btn ghost" type="button" data-act="kjcancel">Batal</button>` : ""}<button class="btn" type="submit" ${st.kjBusy ? "disabled" : ""}>${st.kjBusy ? "Menghantar…" : "Hantar jawapan"}</button></div>
+      <p class="note" style="margin:0;font-size:13px">${esc(KJ.rujukan)} ${esc(KJ.notaTerjemahan)}</p>
+    </form>`;
+  }
+
+  function kjPrintHTML(c) {
+    if (!c || !c.active) return "";
+    return `<section class="print-sheet" aria-hidden="true">
+      <header class="ps-head">${icon.kaabah}<div><h1>BORANG PERSETUJUAN / KEIZINAN PESERTA</h1><p>FIT FOR HAJJ · Salinan peserta</p></div></header>
+      <p style="font-size:10pt"><b>Tajuk Penyelidikan:</b> ${esc(KJ.tajuk)}</p>
+      <p style="font-size:10pt">Dengan menanda di bawah, saya mengesahkan bahawa:</p>
+      <ol style="font-size:9.5pt;line-height:1.45">${KJ.persetujuan.map(t => `<li>${esc(t)}</li>`).join("")}
+        <li>Saya <b>${esc(c.ketuaJabatan.toLowerCase())}</b> ${esc(KJ.ketuaJabatan)}</li></ol>
+      <table class="ps-info"><tr><th>Nama peserta</th><td>${esc(c.namaPeserta)}</td></tr><tr><th>No. telefon</th><td>${esc(me.telefon || "")}</td></tr>
+        <tr><th>Tarikh persetujuan</th><td>${fmtDT(c.consentAt)} (dalam talian, versi ${esc(c.versi)})</td></tr></table>
+      <footer class="ps-foot">Persetujuan diberi secara dalam talian melalui aplikasi FIT FOR HAJJ. Segala maklumat dan data peribadi dianggap SULIT.</footer>
+    </section>`;
+  }
+
+  function vKajian() {
+    let body;
+    if (st.kjErr) body = `<div class="card" style="display:grid;gap:12px;text-align:center"><p class="err">${esc(st.kjErr)}</p><button class="btn" data-act="kjretry">Cuba lagi</button></div>`;
+    else if (!st.kj) body = `<div class="loading"><div class="spinner"></div>Memuatkan…</div>`;
+    else body = kjConsentHTML(st.kj.consent) + kjPematHTML(st.kj.consent, st.kj.pemat) + kjPrintHTML(st.kj.consent);
+    return `<section class="screen">
+      <div><div class="eyebrow">Kajian & Soal Selidik</div><h1 style="font-size:28px">Penyelidikan pakej pendidikan senaman</h1>
+        <p class="lead" lang="en" style="font-size:15px">${esc(KJ.tajuk)}</p></div>
+      <div class="kj-steps"><span class="${st.kj && st.kj.consent && st.kj.consent.active ? "on" : ""}">1 · Borang Persetujuan</span><span class="${st.kj && st.kj.pemat ? "on" : ""}">2 · Soal Selidik PEMAT-P</span></div>
+      ${body}
+    </section>`;
+  }
+
+  async function kjSubmitConsent() {
+    const err = $("#kj-err"), show = m => { err.textContent = m; err.hidden = false; };
+    const ticks = [...document.querySelectorAll("[data-kjt]")].map(c => c.checked);
+    st.kjTicks = ticks; st.kjNama = $("#kj-nama").value;
+    if (!ticks.every(Boolean)) return show("Sila tandakan semua pernyataan.");
+    if (!st.kjKetua) return show("Sila pilih Bersetuju atau Tidak bersetuju untuk Ketua Jabatan/Penyelia diberitahu.");
+    const nama = st.kjNama.trim().replace(/\s+/g, " ");
+    if (nama.length < 2) return show("Sila taip nama penuh anda.");
+    st.kjBusy = true; render();
+    try { const d = await API.call("saveConsent", { agree: true, ketuaJabatan: st.kjKetua, namaPeserta: nama }); st.kj.consent = d.consent; UI.toast("Persetujuan disimpan. Terima kasih."); }
+    catch (e) { st.kjBusy = false; render(); $("#kj-err").textContent = e.message; $("#kj-err").hidden = false; return; }
+    st.kjBusy = false; render();
+  }
+  async function kjSubmitPemat() {
+    const miss = KJ.items.find(i => !st.kjAns[i.n]);
+    if (miss) { const e = $("#kjp-err"); e.textContent = `Sila jawab semua item. Item ${miss.n} belum dijawab.`; e.hidden = false; const q = $(`#kjq-${miss.n}`); q.classList.add("miss"); q.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    st.kjBusy = true; render();
+    try { const d = await API.call("savePemat", { answers: st.kjAns }); st.kj.pemat = d.pemat; st.kjEdit = false; API.LS.del(kjDraftKey()); UI.toast("Jawapan dihantar. Terima kasih."); }
+    catch (e) { st.kjBusy = false; render(); const x = $("#kjp-err"); x.textContent = e.message; x.hidden = false; return; }
+    st.kjBusy = false; render(); window.scrollTo(0, 0);
+  }
+  function kjClick(e) {
+    const o = e.target.closest("[data-kjn]");
+    if (o) {
+      st.kjAns[o.dataset.kjn] = o.dataset.kjv; API.LS.set(kjDraftKey(), st.kjAns);
+      document.querySelectorAll(`[data-kjn="${o.dataset.kjn}"]`).forEach(b => b.setAttribute("aria-pressed", b === o));
+      const q = $(`#kjq-${o.dataset.kjn}`); q.classList.add("done"); q.classList.remove("miss");
+      const pr = $("#kj-prog"); if (pr) pr.textContent = kjProgress();
+      return true;
+    }
+    const k = e.target.closest("[data-kjk]");
+    if (k) { st.kjKetua = k.dataset.kjk; document.querySelectorAll("[data-kjk]").forEach(b => b.setAttribute("aria-pressed", b === k)); return true; }
+    const a = e.target.closest("[data-act]"); if (!a) return false;
+    const act = a.dataset.act;
+    if (act === "kjretry") { loadKajian(); return true; }
+    if (act === "kjedit") { st.kjEdit = true; render(); return true; }
+    if (act === "kjcancel") { st.kjEdit = false; st.kjAns = Object.assign({}, st.kj.pemat.answers); API.LS.del(kjDraftKey()); render(); return true; }
+    if (act === "kjprint") { window.print(); return true; }
+    if (act === "kjwithdraw") {
+      if (!st.kjWdArm) { st.kjWdArm = true; render(); return true; }
+      st.kjWdArm = false;
+      API.call("withdrawConsent").then(d => { st.kj.consent = d.consent; st.kjEdit = false; UI.toast("Anda telah menarik diri daripada penyelidikan."); render(); })
+        .catch(err => UI.toast(err.message, "err"));
+      return true;
+    }
+    return false;
+  }
+
   function vDiari() {
     return `<section class="screen">
       <div><div class="eyebrow">Langkah 3</div><h1 style="font-size:28px">Diari Senaman</h1></div>
@@ -336,12 +499,12 @@
   }
 
   /* ---------- render ---------- */
-  const VIEWS = { home: vHome, ujian: vUjianList, ujianDetail: vUjianDetail, senaman: vSenamanList, senamanDetail: vSenamanDetail, diari: vDiari };
+  const VIEWS = { home: vHome, ujian: vUjianList, ujianDetail: vUjianDetail, senaman: vSenamanList, senamanDetail: vSenamanDetail, diari: vDiari, kajian: vKajian };
   function render() {
     if (TT.id) ttStop(false);
     $("#who").innerHTML = `${esc(me.nama.split(" ")[0])}<br><span style="opacity:.75">${esc(me.umur)} thn</span>`;
     app.innerHTML = st.loaded ? VIEWS[st.view]() : vLoading();
-    const sect = { home: "home", ujian: "ujian", ujianDetail: "ujian", senaman: "senaman", senamanDetail: "senaman", diari: "diari" }[st.view];
+    const sect = { home: "home", ujian: "ujian", ujianDetail: "ujian", senaman: "senaman", senamanDetail: "senaman", diari: "diari", kajian: "kajian" }[st.view];
     document.querySelectorAll(".tabbar a").forEach(a => a.dataset.sect === sect ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     paintSync();
   }
@@ -398,6 +561,7 @@
 
   /* ---------- tindakan ---------- */
   document.addEventListener("click", e => {
+    if (st.view === "kajian" && kjClick(e)) return;
     const a = e.target.closest("[data-act]");
     if (a) {
       const act = a.dataset.act;
@@ -450,6 +614,8 @@
   document.addEventListener("submit", e => {
     e.preventDefault();
     const form = e.target;
+    if (form.id === "kjConsent") { kjSubmitConsent(); return; }
+    if (form.id === "kjPemat") { kjSubmitPemat(); return; }
     if (form.id === "testForm") {
       const t = TESTS.find(x => x.id === st.id);
       const { v, err } = readFields(t.fields, "t");
