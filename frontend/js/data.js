@@ -9,9 +9,9 @@ window.FFH_DATA = (function () {
 
   const TESTS = [
     { id: "sitreach", rank: ["skor"], k: 1, name: "Sit and Reach", sub: "Fleksibiliti",
-      purpose: "Menilai kelenturan otot hamstring dan belakang bawah.",
-      equip: ["Kotak sit-and-reach / pembaris", "Tikar"],
-      steps: ["Panaskan badan 3–5 minit (jalan ringan dan regangan perlahan).", "Buka kasut. Duduk di lantai, kedua-dua kaki lurus dan tapak kaki rapat pada kotak.", "Pastikan pembaris/penanda bermula (0 cm) sebelum tumit, ikut panduan UTJK. Dengan cara ini skor sentiasa positif.", "Letak tangan bertindih, jari tengah selari.", "Hembus nafas sambil lentur badan ke depan perlahan-lahan. Tolak penanda sejauh mungkin. Lutut kekal lurus.", "Tahan 2 saat pada jarak paling jauh. Jangan menghentak.", "Buat 2 cubaan. Rekod bacaan pembaris yang terbaik dalam cm."],
+      purpose: "Menilai kelenturan otot hamstring dan belakang badan.",
+      equip: ["Pita ukur / pembaris (cm)", "Tikar", "Pita pelekat untuk tandakan garisan tumit"],
+      steps: ["Panaskan badan 3–5 minit (jalan ringan dan regangan perlahan).", "Letak pita ukur lurus di atas tikar. Tandakan garisan tumit dengan pita pelekat.", "Pastikan bacaan 0 cm pita ukur bermula sebelum tumit, ikut panduan UTJK. Dengan cara ini skor sentiasa positif.", "Buka kasut. Duduk di atas tikar, kedua-dua kaki lurus, tumit pada garisan dan pita ukur di antara kaki.", "Letak tangan bertindih, jari tengah selari, di atas pita ukur.", "Hembus nafas sambil lentur badan ke depan perlahan-lahan, tangan meluncur di sepanjang pita ukur sejauh mungkin. Lutut kekal lurus.", "Tahan 2 saat pada jarak paling jauh. Jangan menghentak.", "Buat 2 cubaan. Rekod bacaan pita ukur yang terbaik (hujung jari) dalam cm."],
       safety: "Hentikan jika sakit belakang yang tajam atau rasa kebas menjalar ke kaki.",
       fields: [{ key: "skor", label: "Skor", unit: "cm", step: "0.5", better: "up", max: 100 }] },
     { id: "6mwt", rank: ["jarak"], k: 2, name: "6-Minute Walk Test", sub: "Daya tahan",
@@ -55,8 +55,8 @@ window.FFH_DATA = (function () {
       tlabel: "Komponen Regang & Pulih", tgrid: "Tambahan Regang & Pulih",
       tambahan: ["Regangan leher", "Regangan bahu", "Regangan pinggang", "Regangan pinggul", "Regangan punggung", "Regangan piriformis", "Regangan quadricep", "Regangan calf (betis)", "Regangan pergelangan kaki"],
       cara: "Aktiviti Sit & Reach", k: 1, name: "Sit and Reach", title: "Aktiviti Sit-and-Reach",
-      rx: "Tahan 15 saat, ulang 3 kali. Lakukan 5 kali sehari.",
-      steps: ["Duduk di lantai atau di hujung kerusi, sebelah atau kedua-dua kaki lurus.", "Lentur badan ke depan sejauh yang boleh sambil belakang kekal panjang.", "Rasa regangan di belakang peha, bukan sakit.", "Tahan 15 saat sambil bernafas biasa.", "Ulang 3 kali. Buat set ini 5 kali sehari."],
+      rx: "Lentur badan sejauh yang boleh dan tahan 15 saat, ulang 3 kali. Lakukan 5 kali sehari (setiap selepas solat Fardhu).",
+      steps: ["Starting position: duduk di atas tikar, kaki lurus dan dibuka kira-kira 70 darjah. Letak tangan di atas lutut.", "Movement position: lentur badan ke depan perlahan-lahan, tangan meluncur di atas tikar di antara kaki.", "End position: lentur sejauh yang boleh dan tahan 15 saat sambil bernafas biasa. Rasa regangan di belakang peha dan badan, bukan sakit.", "Lakukan 3 ulangan setiap sesi (tahan 15 saat setiap ulangan).", "Ulangi aktiviti 5 kali sehari (selepas setiap solat Fardhu).", "Progres: kecilkan bukaan kaki secara beransur dari 70 darjah ke 30 darjah, hingga akhirnya kedua-dua kaki bertemu."],
       fields: [{ key: "ulangan", label: "Ulangan", unit: "kali", def: 3, max: 1000 }, { key: "sesi", label: "Set hari ini", unit: "set", def: 5, max: 100 }] },
     { id: "walking", tfields: [{"key": "m", "label": "Tempoh", "unit": "minit", "def": 10, "max": 300}],
       tlabel: "Komponen Jalan & Stamina", tgrid: "Tambahan Jalan & Stamina",
