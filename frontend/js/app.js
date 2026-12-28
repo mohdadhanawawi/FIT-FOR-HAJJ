@@ -355,7 +355,7 @@
     if (c && c.active) return `<div class="card kj-done">
       <div class="formhead"><h2 style="font-size:22px">Borang Persetujuan</h2>${kjPill(true, "✓ Bersetuju")}</div>
       <p style="margin:0">Anda telah bersetuju menyertai penyelidikan ini pada <b>${fmtDT(c.consentAt)}</b> sebagai <b>${esc(c.namaPeserta)}</b>.</p>
-      <p class="note" style="margin:0">Ketua Jabatan/Penyelia diberitahu: <b>${esc(c.ketuaJabatan === "Tidak berkenaan" ? "Tidak berkenaan (tidak bekerja / pesara)" : c.ketuaJabatan)}</b></p>
+      <p class="note" style="margin:0">Ketua Jabatan/Penyelia diberitahu: <b>${esc(c.ketuaJabatan)}</b></p>
       <div class="btnrow">
         <button class="btn ghost sm" data-act="kjprint">${icon.print} Cetak / simpan salinan</button>
         <button class="btn ghost sm ${st.kjWdArm ? "danger-out" : ""}" data-act="kjwithdraw">${st.kjWdArm ? "Sahkan: tarik diri" : "Tarik diri daripada penyelidikan"}</button>
@@ -449,7 +449,7 @@
     const ticks = [...document.querySelectorAll("[data-kjt]")].map(c => c.checked);
     st.kjTicks = ticks; st.kjNama = $("#kj-nama").value;
     if (!ticks.every(Boolean)) return show("Sila tandakan semua pernyataan.");
-    if (!st.kjKetua) return show("Sila pilih satu pilihan bagi pemberitahuan kepada Ketua Jabatan/Penyelia.");
+    if (!st.kjKetua) return show("Sila pilih Bersetuju atau Tidak bersetuju untuk Ketua Jabatan/Penyelia diberitahu.");
     const nama = st.kjNama.trim().replace(/\s+/g, " ");
     if (nama.length < 2) return show("Sila taip nama penuh anda.");
     st.kjBusy = true; render();

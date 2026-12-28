@@ -358,7 +358,7 @@ function saveConsent_(req) {
   var u = auth_(req);
   if (req.agree !== true) fail_('Sila tandakan semua pernyataan persetujuan.');
   var kj = String(req.ketuaJabatan || '');
-  if (['Bersetuju', 'Tidak bersetuju', 'Tidak berkenaan'].indexOf(kj) < 0) fail_('Sila pilih satu pilihan bagi pemberitahuan kepada Ketua Jabatan/Penyelia.');
+  if (kj !== 'Bersetuju' && kj !== 'Tidak bersetuju') fail_('Sila pilih sama ada Ketua Jabatan/Penyelia boleh diberitahu.');
   var nm = cleanName_(req.namaPeserta);
   if (!nm) fail_('Sila taip nama penuh anda.');
   return withLock_(function () {

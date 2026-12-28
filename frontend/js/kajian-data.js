@@ -17,8 +17,7 @@ window.FFH_KAJIAN = {
   // Pilihan pemberitahuan Ketua Jabatan/Penyelia: nilai disimpan -> ayat penuh
   ketuaJabatan: [
     { v: "Bersetuju", t: "Saya bersetuju untuk Ketua Jabatan/Penyelia saya diberitahu tentang penyertaan saya dalam penyelidikan ini." },
-    { v: "Tidak bersetuju", t: "Saya tidak bersetuju untuk Ketua Jabatan/Penyelia saya diberitahu tentang penyertaan saya dalam penyelidikan ini." },
-    { v: "Tidak berkenaan", t: "Tidak berkenaan: saya tidak bekerja / pesara." }
+    { v: "Tidak bersetuju", t: "Saya tidak bersetuju untuk Ketua Jabatan/Penyelia saya diberitahu tentang penyertaan saya dalam penyelidikan ini." }
   ],
 
   // PEMAT-P: 24 item (nombor asal; item 13 & 14 hanya untuk bahan audiovisual). na = label "Tidak Berkenaan" jika dibenarkan.

@@ -120,7 +120,7 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
 - **Senaman:** nilai preskripsi sudah terisi. Tekan **Simpan log** sahaja jika ikut preskripsi.
 - **Diari:** jadual PRE vs POST, grid mingguan dan semua log. Butang **Cetak / Simpan PDF** hasilkan borang A4 satu muka.
 - **Kajian (tab ke-5):** penyertaan penyelidikan *Development and Validation of an Exercise Education Package for Malaysian Pilgrims Undertaking the 1448H/2027 Hajj Pilgrimage*. Pilihan, tidak menjejaskan penggunaan app.
-  1. **Borang Persetujuan:** tanda kelima-lima pernyataan, pilih pemberitahuan kepada Ketua Jabatan/Penyelia (*bersetuju*, *tidak bersetuju*, atau *tidak berkenaan* bagi yang tidak bekerja/pesara), sahkan nama, kemudian tekan **Saya bersetuju**. Boleh cetak salinan, dan boleh **tarik diri** bila-bila masa.
+  1. **Borang Persetujuan:** tanda kelima-lima pernyataan, pilih pemberitahuan kepada Ketua Jabatan/Penyelia (*bersetuju* atau *tidak bersetuju*), sahkan nama, kemudian tekan **Saya bersetuju**. Boleh cetak salinan, dan boleh **tarik diri** bila-bila masa.
   2. **Soal Selidik PEMAT-P** (24 item, dwibahasa; bahan dinilai: gambar dan video senaman dalam app): dibuka hanya selepas persetujuan. Jawapan separuh disimpan dalam telefon sebagai draf. Selepas dihantar, peserta nampak skor dan boleh kemas kini jawapan.
 
 **Fisio** (`fisio.html`, terus dibuka selepas log masuk)
