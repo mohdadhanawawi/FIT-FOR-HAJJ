@@ -4,7 +4,7 @@
 window.FFH_KAJIAN = {
   tajuk: "Development and Validation of an Exercise Education Package for Malaysian Pilgrims Undertaking the 1448H/2027 Hajj Pilgrimage",
   versiPersetujuan: "TH2027-v1",
-  bahan: "Pakej Pendidikan Senaman FIT FOR HAJJ",
+  bahan: "Gambar dan video senaman dalam aplikasi FIT FOR HAJJ",
 
   // Pernyataan Borang Persetujuan (teks asal). Semua mesti ditanda.
   persetujuan: [
@@ -14,7 +14,12 @@ window.FFH_KAJIAN = {
     "Saya faham bahawa kakitangan penyelidikan, pemantau dan juruaudit terlatih, pihak penaja atau gabungannya, dan pihak berkuasa kerajaan atau undang-undang, mempunyai akses langsung dan boleh menyemak laporan perubatan saya bagi memastikan penyelidikan ini dijalankan dengan betul dan data direkodkan dengan betul. Segala maklumat dan data peribadi akan dianggap sebagai SULIT.",
     "Saya akan menerima satu salinan ‘Risalah Maklumat Peserta dan Borang Persetujuan atau Keizinan Peserta’ yang telah lengkap dengan tarikh dan tandatangan untuk dibawa pulang ke rumah."
   ],
-  ketuaJabatan: "untuk Ketua Jabatan/Penyelia saya diberitahu tentang penyertaan saya dalam penyelidikan ini.",
+  // Pilihan pemberitahuan Ketua Jabatan/Penyelia: nilai disimpan -> ayat penuh
+  ketuaJabatan: [
+    { v: "Bersetuju", t: "Saya bersetuju untuk Ketua Jabatan/Penyelia saya diberitahu tentang penyertaan saya dalam penyelidikan ini." },
+    { v: "Tidak bersetuju", t: "Saya tidak bersetuju untuk Ketua Jabatan/Penyelia saya diberitahu tentang penyertaan saya dalam penyelidikan ini." },
+    { v: "Tidak berkenaan", t: "Tidak berkenaan: saya tidak bekerja / pesara." }
+  ],
 
   // PEMAT-P: 24 item (nombor asal; item 13 & 14 hanya untuk bahan audiovisual). na = label "Tidak Berkenaan" jika dibenarkan.
   pemat: [

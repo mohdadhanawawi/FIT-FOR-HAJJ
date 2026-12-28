@@ -324,7 +324,7 @@ function exportData_(req) {
 }
 
 /* ===================== KAJIAN & SOAL SELIDIK ===================== */
-var KAJIAN_BAHAN = 'Pakej Pendidikan Senaman FIT FOR HAJJ';
+var KAJIAN_BAHAN = 'Gambar dan video senaman dalam aplikasi FIT FOR HAJJ';
 var KAJIAN_VERSI = 'TH2027-v1';
 // [nombor item, domain U/A, ada pilihan N/A]
 var PEMAT_ITEMS = [[1,'U',0],[2,'U',0],[3,'U',0],[4,'U',0],[5,'U',0],[6,'U',1],[7,'U',0],[8,'U',1],[9,'U',1],[10,'U',0],
@@ -358,7 +358,7 @@ function saveConsent_(req) {
   var u = auth_(req);
   if (req.agree !== true) fail_('Sila tandakan semua pernyataan persetujuan.');
   var kj = String(req.ketuaJabatan || '');
-  if (kj !== 'Bersetuju' && kj !== 'Tidak bersetuju') fail_('Sila pilih sama ada Ketua Jabatan/Penyelia boleh diberitahu.');
+  if (['Bersetuju', 'Tidak bersetuju', 'Tidak berkenaan'].indexOf(kj) < 0) fail_('Sila pilih satu pilihan bagi pemberitahuan kepada Ketua Jabatan/Penyelia.');
   var nm = cleanName_(req.namaPeserta);
   if (!nm) fail_('Sila taip nama penuh anda.');
   return withLock_(function () {

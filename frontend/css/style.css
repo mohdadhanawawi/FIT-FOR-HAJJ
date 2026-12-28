@@ -469,3 +469,4 @@ main>*,.screen>*{min-width:0}
 @media (min-width:1000px){.tabbar a{font-size:16px}}
 .kj-items tr.grp td{background:var(--navy);color:var(--onnavy);font-weight:800}
 .kj-items td.sub{max-width:520px;white-space:normal}
+.kj-kj{flex-direction:column}.kj-kj button{flex:none;text-align:left;line-height:1.4;padding:12px 14px}
