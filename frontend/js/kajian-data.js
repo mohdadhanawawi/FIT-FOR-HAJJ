@@ -3,7 +3,7 @@
            PEMAT-P (Shoemaker, Wolf & Brach, 2013; AHRQ Publication No. 14-0002-EF) + terjemahan BM dwibahasa */
 window.FFH_KAJIAN = {
   tajuk: "Development and Validation of an Exercise Education Package for Malaysian Pilgrims Undertaking the 1448H/2027 Hajj Pilgrimage",
-  versiPersetujuan: "TH2027-v1",
+  versiPersetujuan: "TH2027-v2",
   bahan: "Gambar dan video senaman dalam aplikasi FIT FOR HAJJ",
 
   // Pernyataan Borang Persetujuan (teks asal). Semua mesti ditanda.
@@ -11,13 +11,7 @@ window.FFH_KAJIAN = {
     "Saya telah diberi maklumat tentang penyelidikan di atas secara lisan dan bertulis dan saya telah membaca dan memahami segala maklumat yang diberikan dalam risalah ini.",
     "Saya telah diberikan masa yang secukupnya untuk mempertimbangkan penyertaan saya dalam penyelidikan ini dan telah diberi peluang untuk bertanyakan soalan dan semua persoalan saya telah dijawab dengan sempurna dan memuaskan.",
     "Saya juga faham bahawa penyertaan saya adalah secara sukarela dan pada bila-bila masa saya bebas menarik diri daripada penyelidikan ini tanpa harus memberi sebarang alasan dan ianya sama sekali tidak akan menjejaskan rawatan perubatan saya pada masa akan datang. Saya tidak mengambil bahagian dalam mana-mana penyelidikan lain pada masa ini. Saya juga memahami tentang risiko dan manfaat penyelidikan ini dan saya secara sukarela memberi persetujuan untuk menyertai penyelidikan ini di bawah syarat-syarat yang telah dinyatakan di atas. Saya faham saya harus mematuhi nasihat dan arahan yang berkaitan dengan penyertaan saya dalam penyelidikan ini daripada penyelidik.",
-    "Saya faham bahawa kakitangan penyelidikan, pemantau dan juruaudit terlatih, pihak penaja atau gabungannya, dan pihak berkuasa kerajaan atau undang-undang, mempunyai akses langsung dan boleh menyemak laporan perubatan saya bagi memastikan penyelidikan ini dijalankan dengan betul dan data direkodkan dengan betul. Segala maklumat dan data peribadi akan dianggap sebagai SULIT.",
-    "Saya akan menerima satu salinan ‘Risalah Maklumat Peserta dan Borang Persetujuan atau Keizinan Peserta’ yang telah lengkap dengan tarikh dan tandatangan untuk dibawa pulang ke rumah."
-  ],
-  // Pilihan pemberitahuan Ketua Jabatan/Penyelia: nilai disimpan -> ayat penuh
-  ketuaJabatan: [
-    { v: "Bersetuju", t: "Saya bersetuju untuk Ketua Jabatan/Penyelia saya diberitahu tentang penyertaan saya dalam penyelidikan ini." },
-    { v: "Tidak bersetuju", t: "Saya tidak bersetuju untuk Ketua Jabatan/Penyelia saya diberitahu tentang penyertaan saya dalam penyelidikan ini." }
+    "Saya faham bahawa kakitangan penyelidikan, pemantau dan juruaudit terlatih, pihak penaja atau gabungannya, dan pihak berkuasa kerajaan atau undang-undang, mempunyai akses langsung dan boleh menyemak laporan perubatan saya bagi memastikan penyelidikan ini dijalankan dengan betul dan data direkodkan dengan betul. Segala maklumat dan data peribadi akan dianggap sebagai SULIT."
   ],
 
   // PEMAT-P: 24 item (nombor asal; item 13 & 14 hanya untuk bahan audiovisual). na = label "Tidak Berkenaan" jika dibenarkan.

@@ -325,7 +325,7 @@ function exportData_(req) {
 
 /* ===================== KAJIAN & SOAL SELIDIK ===================== */
 var KAJIAN_BAHAN = 'Gambar dan video senaman dalam aplikasi FIT FOR HAJJ';
-var KAJIAN_VERSI = 'TH2027-v1';
+var KAJIAN_VERSI = 'TH2027-v2';
 // [nombor item, domain U/A, ada pilihan N/A]
 var PEMAT_ITEMS = [[1,'U',0],[2,'U',0],[3,'U',0],[4,'U',0],[5,'U',0],[6,'U',1],[7,'U',0],[8,'U',1],[9,'U',1],[10,'U',0],
   [11,'U',1],[12,'U',1],[15,'U',0],[16,'U',1],[17,'U',1],[18,'U',1],[19,'U',1],
@@ -357,13 +357,11 @@ function getKajian_(req) {
 function saveConsent_(req) {
   var u = auth_(req);
   if (req.agree !== true) fail_('Sila tandakan semua pernyataan persetujuan.');
-  var kj = String(req.ketuaJabatan || '');
-  if (kj !== 'Bersetuju' && kj !== 'Tidak bersetuju') fail_('Sila pilih sama ada Ketua Jabatan/Penyelia boleh diberitahu.');
   var nm = cleanName_(req.namaPeserta);
   if (!nm) fail_('Sila taip nama penuh anda.');
   return withLock_(function () {
     var row = findRow_('CONSENT', 'userId', String(u.userId)), now = nowIso_();
-    var obj = Object.assign({ userId: String(u.userId) }, kursusCols_(u), { namaPeserta: nm, ketuaJabatan: kj, versi: KAJIAN_VERSI,
+    var obj = Object.assign({ userId: String(u.userId) }, kursusCols_(u), { namaPeserta: nm, ketuaJabatan: '', versi: KAJIAN_VERSI,
       consentAt: now, withdrawnAt: '', updatedAt: now });
     if (row) writeObj_('CONSENT', row, obj); else appendObj_('CONSENT', obj);
     return { ok: true, consent: consentOut_(obj) };

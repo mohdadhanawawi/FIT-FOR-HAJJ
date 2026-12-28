@@ -315,11 +315,11 @@
   }
   function dlKajian() {
     const list = st.kajian.peserta;
-    const head = [...PROFIL_H, "Status persetujuan", "Nama dalam borang", "Ketua Jabatan/Penyelia diberitahu", "Versi borang", "Tarikh persetujuan", "Tarikh tarik diri",
+    const head = [...PROFIL_H, "Status persetujuan", "Nama dalam borang", "Versi borang", "Tarikh persetujuan", "Tarikh tarik diri",
       "PEMAT-P dihantar", ...KJ.items.map(i => `Item ${i.n}`), "Kebolehfahaman mata", "Kebolehfahaman maks", "Kebolehfahaman (%)",
       "Kebolehgunaan tindakan mata", "Kebolehgunaan tindakan maks", "Kebolehgunaan tindakan (%)"];
     const rows = list.map(p => { const c = p.consent || {}, m = p.pemat;
-      return [...profil(p), KJ_STATUS(p), c.namaPeserta || "", c.ketuaJabatan || "", c.versi || "", c.consentAt ? String(c.consentAt).slice(0, 10) : "", c.withdrawnAt ? String(c.withdrawnAt).slice(0, 10) : "",
+      return [...profil(p), KJ_STATUS(p), c.namaPeserta || "", c.versi || "", c.consentAt ? String(c.consentAt).slice(0, 10) : "", c.withdrawnAt ? String(c.withdrawnAt).slice(0, 10) : "",
         m ? String(m.updatedAt).slice(0, 10) : "", ...KJ.items.map(i => m ? (m.answers[i.n] === "NA" ? "N/A" : m.answers[i.n] ?? "") : ""),
         m ? m.uPts : "", m ? m.uMax : "", m ? m.uPct ?? "" : "", m ? m.aPts : "", m ? m.aMax : "", m ? m.aPct ?? "" : ""]; });
     download(fname("kajian-pemat"), head, rows);
@@ -337,7 +337,6 @@
         return `<tr data-uid="${esc(p.userId)}"><td><b>${esc(p.nama)}</b><div class="note">${esc(p.telefon)}</div></td>
           <td class="sub">${esc([p.lokasiKursus, p.tarikhKursus ? fmt(p.tarikhKursus) : ""].filter(Boolean).join(" · ") || "—")}</td>
           <td>${p.consent && p.consent.active ? `<span class="pill ok">Bersetuju</span>` : p.consent && p.consent.withdrawnAt ? `<span class="pill">Tarik diri</span>` : "—"}<div class="note">${dt(p.consent && p.consent.consentAt)}</div></td>
-          <td>${esc(p.consent ? p.consent.ketuaJabatan || "—" : "—")}</td>
           <td>${m ? `<span class="pill ok">✓</span><div class="note">${dt(m.updatedAt)}</div>` : `<span class="pill part">Belum</span>`}</td>
           <td>${m ? `<b>${pct(m.uPct)}</b> <span class="note">${m.uPts}/${m.uMax}</span>` : "—"}</td>
           <td>${m ? `<b>${pct(m.aPct)}</b> <span class="note">${m.aPts}/${m.aMax}</span>` : "—"}</td></tr>`; }).join("");
@@ -354,7 +353,7 @@
         </div>
         <p class="note" style="margin:0">Bahan dinilai: <b>${esc(KJ.bahan)}</b>. ${s.withdrawn ? `${s.withdrawn} peserta telah tarik diri (jawapan mereka tidak dikira dalam purata).` : ""} Skor = (mata Setuju ÷ item dinilai, tidak termasuk N/A) × 100.</p>
         <div class="sec"><h2>Peserta kajian</h2>
-          ${list.length ? `<div class="tbl-wrap"><table class="kj-tbl"><thead><tr><th>Nama</th><th>Lokasi kursus</th><th>Persetujuan</th><th>Ketua Jabatan diberitahu</th><th>PEMAT-P</th><th>Kebolehfahaman</th><th>Tindakan</th></tr></thead><tbody>${rows}</tbody></table></div>`
+          ${list.length ? `<div class="tbl-wrap"><table class="kj-tbl"><thead><tr><th>Nama</th><th>Lokasi kursus</th><th>Persetujuan</th><th>PEMAT-P</th><th>Kebolehfahaman</th><th>Tindakan</th></tr></thead><tbody>${rows}</tbody></table></div>`
             : `<p class="note">Belum ada peserta yang mengisi Borang Persetujuan${fLabel() ? " bagi tapisan ini" : ""}.</p>`}
         </div>
         ${s.done.length ? `<div class="sec"><h2>Analisis item PEMAT-P</h2>

@@ -347,7 +347,6 @@
     st.kjLoading = false;
     if (st.view === "kajian") render();
   }
-  const kjKetuaText = v => (KJ.ketuaJabatan.find(o => o.v === v) || { t: v || "—" }).t;
   const fmtDT = s => s ? fmt(String(s).slice(0, 10)) : "—";
   function kjPill(ok, txt) { return `<span class="pill ${ok ? "ok" : ""}">${esc(txt)}</span>`; }
 
@@ -355,7 +354,6 @@
     if (c && c.active) return `<div class="card kj-done">
       <div class="formhead"><h2 style="font-size:22px">Borang Persetujuan</h2>${kjPill(true, "✓ Bersetuju")}</div>
       <p style="margin:0">Anda telah bersetuju menyertai penyelidikan ini pada <b>${fmtDT(c.consentAt)}</b> sebagai <b>${esc(c.namaPeserta)}</b>.</p>
-      <p class="note" style="margin:0">Ketua Jabatan/Penyelia diberitahu: <b>${esc(c.ketuaJabatan)}</b></p>
       <div class="btnrow">
         <button class="btn ghost sm" data-act="kjprint">${icon.print} Cetak / simpan salinan</button>
         <button class="btn ghost sm ${st.kjWdArm ? "danger-out" : ""}" data-act="kjwithdraw">${st.kjWdArm ? "Sahkan: tarik diri" : "Tarik diri daripada penyelidikan"}</button>
@@ -371,8 +369,6 @@
       <div class="field checks kj-st">
         ${KJ.persetujuan.map((t, i) => `<label class="kj-item"><input type="checkbox" data-kjt="${i}" onchange="var e=document.getElementById('kj-err');if(e)e.hidden=true" ${ticks[i] ? "checked" : ""}> <span>${esc(t)}</span></label>`).join("")}
       </div>
-      <div class="field"><span class="lbl">Pemberitahuan kepada Ketua Jabatan/Penyelia (pilih satu)</span>
-        <div class="kj-opts kj-kj">${KJ.ketuaJabatan.map(o => `<button type="button" data-kjk="${esc(o.v)}" aria-pressed="${st.kjKetua === o.v}">${esc(o.t)}</button>`).join("")}</div></div>
       <div class="field"><label for="kj-nama">Nama penuh peserta</label><input type="text" id="kj-nama" value="${esc(st.kjNama ?? me.nama)}" autocomplete="name"></div>
       <p class="err" id="kj-err" role="alert" hidden></p>
       <button class="btn block" type="submit" ${st.kjBusy ? "disabled" : ""}>${st.kjBusy ? "Menghantar…" : "Saya bersetuju menyertai penyelidikan ini"}</button>
@@ -423,8 +419,7 @@
       <header class="ps-head">${icon.kaabah}<div><h1>BORANG PERSETUJUAN / KEIZINAN PESERTA</h1><p>FIT FOR HAJJ · Salinan peserta</p></div></header>
       <p style="font-size:10pt"><b>Tajuk Penyelidikan:</b> ${esc(KJ.tajuk)}</p>
       <p style="font-size:10pt">Dengan menanda di bawah, saya mengesahkan bahawa:</p>
-      <ol style="font-size:9.5pt;line-height:1.45">${KJ.persetujuan.map(t => `<li>${esc(t)}</li>`).join("")}
-        <li><b>${esc(kjKetuaText(c.ketuaJabatan))}</b></li></ol>
+      <ol style="font-size:9.5pt;line-height:1.45">${KJ.persetujuan.map(t => `<li>${esc(t)}</li>`).join("")}</ol>
       <table class="ps-info"><tr><th>Nama peserta</th><td>${esc(c.namaPeserta)}</td></tr><tr><th>No. telefon</th><td>${esc(me.telefon || "")}</td></tr>
         <tr><th>Tarikh persetujuan</th><td>${fmtDT(c.consentAt)} (dalam talian, versi ${esc(c.versi)})</td></tr></table>
       <footer class="ps-foot">Persetujuan diberi secara dalam talian melalui aplikasi FIT FOR HAJJ. Segala maklumat dan data peribadi dianggap SULIT.</footer>
@@ -449,11 +444,10 @@
     const ticks = [...document.querySelectorAll("[data-kjt]")].map(c => c.checked);
     st.kjTicks = ticks; st.kjNama = $("#kj-nama").value;
     if (!ticks.every(Boolean)) return show("Sila tandakan semua pernyataan.");
-    if (!st.kjKetua) return show("Sila pilih Bersetuju atau Tidak bersetuju untuk Ketua Jabatan/Penyelia diberitahu.");
     const nama = st.kjNama.trim().replace(/\s+/g, " ");
     if (nama.length < 2) return show("Sila taip nama penuh anda.");
     st.kjBusy = true; render();
-    try { const d = await API.call("saveConsent", { agree: true, ketuaJabatan: st.kjKetua, namaPeserta: nama }); st.kj.consent = d.consent; UI.toast("Persetujuan disimpan. Terima kasih."); }
+    try { const d = await API.call("saveConsent", { agree: true, namaPeserta: nama }); st.kj.consent = d.consent; UI.toast("Persetujuan disimpan. Terima kasih."); }
     catch (e) { st.kjBusy = false; render(); $("#kj-err").textContent = e.message; $("#kj-err").hidden = false; return; }
     st.kjBusy = false; render();
   }
@@ -474,8 +468,6 @@
       const pr = $("#kj-prog"); if (pr) pr.textContent = kjProgress();
       return true;
     }
-    const k = e.target.closest("[data-kjk]");
-    if (k) { st.kjKetua = k.dataset.kjk; document.querySelectorAll("[data-kjk]").forEach(b => b.setAttribute("aria-pressed", b === k)); const er = $("#kj-err"); if (er) er.hidden = true; return true; }
     const a = e.target.closest("[data-act]"); if (!a) return false;
     const act = a.dataset.act;
     if (act === "kjretry") { loadKajian(); return true; }
