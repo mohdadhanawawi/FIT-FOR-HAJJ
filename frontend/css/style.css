@@ -470,3 +470,15 @@ main>*,.screen>*{min-width:0}
 .kj-items tr.grp td{background:var(--navy);color:var(--onnavy);font-weight:800}
 .kj-items td.sub{max-width:520px;white-space:normal}
 .kj-kj{flex-direction:column}.kj-kj button{flex:none;text-align:left;line-height:1.4;padding:12px 14px}
+
+/* Telefon: menu di atas (bawah header) supaya tidak dihalang badge "Powered by Netlify" di bucu bawah */
+@media (max-width:999px){
+  nav.tabbar{position:sticky;top:var(--toph,64px);bottom:auto;z-index:19;border-top:0;border-bottom:1px solid var(--line);
+    padding-bottom:0;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .tabbar-in{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:4px 0}
+  .tabbar a{min-height:58px;padding:6px 2px 8px;font-size:12.5px;border-radius:10px;gap:2px}
+  .tabbar a svg{width:24px;height:24px}
+  .tabbar a[aria-current=page]{background:var(--gold-soft)}
+  main{padding-bottom:96px}            /* ruang supaya kandungan terakhir boleh diskrol melepasi badge */
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+}

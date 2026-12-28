@@ -46,6 +46,11 @@
 <script src="js/data.js"></script>
 <script src="js/api.js"></script>
 <script src="js/ui.js"></script>
+<script>
+  // tinggi header -> kedudukan menu melekit di bawahnya
+  (function () { var t = document.getElementById("top"); function f() { document.documentElement.style.setProperty("--toph", (t.getBoundingClientRect().height + (parseFloat(getComputedStyle(t).top) || 0)) + "px"); }
+    f(); addEventListener("resize", f); if (window.ResizeObserver) new ResizeObserver(f).observe(t); })();
+</script>
 <script src="js/kajian-data.js"></script>
 <script src="js/app.js"></script>
 </body>
