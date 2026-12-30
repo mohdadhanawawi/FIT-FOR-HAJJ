@@ -138,6 +138,20 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
 
 ---
 
+## Norma ujian
+
+Norma ikut dokumen *NORMA FITNESS TEST KIH 2027*, dikira ikut umur dan jantina jemaah. Ia dipapar di halaman ujian (kotak "Norma rujukan untuk anda"), pada setiap rekod, dalam Diari, di dashboard fisio dan dalam borang cetak.
+
+| Ujian | Norma digunakan |
+|---|---|
+| 6-Minute Walk Test | Julat sihat: wanita 500–657 m, lelaki 580–735 m |
+| 30-Second Arm Curl | Julat ikut umur 60–94 tahun. Bawah 60 tahun mesti melebihi julat 60–64 tahun (wanita >19, lelaki >22) |
+| 30-Second Chair Stand | Julat ikut umur 60–94 tahun. Bawah 60 tahun mesti melebihi julat 60–64 tahun (wanita >17, lelaki >19) |
+| One-Leg Stand | Mata terbuka, purata terbaik ikut umur (Springer et al.) |
+| Sit and Reach | Norma UTJK duduk jangkau (Superior, Cemerlang, Baik, Sederhana, Lemah) |
+
+Jadual norma ada dalam `frontend/js/data.js` (bahagian `NORM`). Kemas kini di situ jika norma dipinda.
+
 ## Struktur data (Google Sheet)
 
 | Tab | Kolum |
