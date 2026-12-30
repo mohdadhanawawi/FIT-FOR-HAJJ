@@ -1,6 +1,6 @@
 /* FIT FOR HAJJ — utiliti UI dikongsi (app jemaah, log masuk, dashboard fisio) */
 window.UI = (function () {
-  const { TESTS, EXS, DAYS, KOMP } = window.FFH_DATA;
+  const { TESTS, EXS, DAYS, KOMP, NORM } = window.FFH_DATA;
 
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -41,6 +41,17 @@ window.UI = (function () {
     v = v || {};
     return fields.filter(f => v[f.key] !== undefined && v[f.key] !== "").map(f => f.type === "text" ? `<b>${esc(v[f.key])}</b>` :
       `${esc((f.short || f.label).replace(/ \(pilihan\)/, ""))}: <b>${esc(v[f.key])}</b>${f.type === "rpe" ? "" : " "}${esc(f.unit)}`).join(" · ");
+  }
+
+  // Lencana norma bagi satu nilai; normText untuk satu rekod ujian (cth. "Kanan: Dalam julat")
+  function normBadge(id, key, v, u, plain) {
+    const n = NORM.norm(id, key, v, u); if (!n) return "";
+    return plain ? ` (${n.label})` : `<span class="nb ${n.cls}" title="Norma: ${esc(n.range)}">${esc(n.label)}</span>`;
+  }
+  function normText(t, v, u) {
+    v = v || {};
+    const parts = t.fields.map(f => { const b = normBadge(t.id, f.key, v[f.key], u); return b ? (t.fields.filter(g => NORM.norm(t.id, g.key, v[g.key], u)).length > 1 ? `${esc((l => l.charAt(0).toUpperCase() + l.slice(1))(f.label.replace(/^(Tangan|Kaki) /, "")))} ${b}` : b) : ""; }).filter(Boolean);
+    return parts.length ? `<span class="nrow">Norma: ${parts.join(" ")}</span>` : "";
   }
 
   // Senaman tambahan. Disimpan sebagai "Nama" atau "Nama: 3 kali" / "Nama: 2 set × 10 kali" (dengan intensiti)
@@ -115,12 +126,12 @@ window.UI = (function () {
   function diariHTML(u, recs, st, opts = {}) {
     const tests = recs.filter(r => r.type === "test"), exs = recs.filter(r => r.type === "ex");
     const rows = prePostRows(tests).map(x => `<tr>${x.first ? `<td rowspan="${x.span}"><b>${esc(x.t.name)}</b><br><span class="note">${esc(x.t.sub)}</span></td>` : ""}
-      <td class="sub">${esc(x.f.label.replace(/ \(pilihan\)/, ""))} (${esc(x.f.unit)})</td><td>${num(x.a)}</td><td>${num(x.b)}</td><td class="delta ${x.cls}">${x.d}</td></tr>`).join("");
+      <td class="sub">${esc(x.f.label.replace(/ \(pilihan\)/, ""))} (${esc(x.f.unit)})${(() => { const r = NORM.norm(x.t.id, x.f.key, 0, u); return r ? `<br><span class="nrange">Norma: ${esc(r.range)}</span>` : ""; })()}</td><td>${num(x.a)}${normBadge(x.t.id, x.f.key, x.a, u)}</td><td>${num(x.b)}${normBadge(x.t.id, x.f.key, x.b, u)}</td><td class="delta ${x.cls}">${x.d}</td></tr>`).join("");
     const preD = latest(tests.filter(r => r.fase === "PRE"))?.date, postD = latest(tests.filter(r => r.fase === "POST"))?.date;
 
     const hist = [...tests].sort(byDateDesc).map(r => {
       const t = TESTS.find(x => x.id === r.itemId); if (!t) return "";
-      return `<tr><td>${fmt(r.date)}</td><td><span class="tag ${r.fase === "POST" ? "post" : ""}">${esc(r.fase)}</span></td><td>${esc(t.name)}</td><td class="wrap">${valuesText(t.fields, r.values)}</td><td class="sub wrap">${esc(r.nota || "")}</td></tr>`;
+      return `<tr><td>${fmt(r.date)}</td><td><span class="tag ${r.fase === "POST" ? "post" : ""}">${esc(r.fase)}</span></td><td>${esc(t.name)}</td><td class="wrap">${valuesText(t.fields, r.values)}${normText(t, r.values, u)}</td><td class="sub wrap">${esc(r.nota || "")}</td></tr>`;
     }).join("");
 
     const dates = weekDates(st.weekOffset);
@@ -165,7 +176,7 @@ window.UI = (function () {
     const tests = recs.filter(r => r.type === "test"), exs = recs.filter(r => r.type === "ex");
     const preD = latest(tests.filter(r => r.fase === "PRE"))?.date, postD = latest(tests.filter(r => r.fase === "POST"))?.date;
     const rows = prePostRows(tests).map(x => `<tr>${x.first ? `<td rowspan="${x.span}"><b>${esc(x.t.name)}</b><br><small>Komponen ${x.t.k}</small></td>` : ""}
-      <td>${esc(x.f.label.replace(/ \(pilihan\)/, ""))} (${esc(x.f.unit)})</td><td class="c">${num(x.a)}</td><td class="c">${num(x.b)}</td><td class="c"><b>${x.d}</b></td></tr>`).join("");
+      <td>${esc(x.f.label.replace(/ \(pilihan\)/, ""))} (${esc(x.f.unit)})${(() => { const r = NORM.norm(x.t.id, x.f.key, 0, u); return r ? `<br><small>Norma: ${esc(r.range)}</small>` : ""; })()}</td><td class="c">${num(x.a)}${normBadge(x.t.id, x.f.key, x.a, u, true)}</td><td class="c">${num(x.b)}${normBadge(x.t.id, x.f.key, x.b, u, true)}</td><td class="c"><b>${x.d}</b></td></tr>`).join("");
     const dates = weekDates(st.weekOffset);
     const wk = weekRows(exs, dates).map(g => g.kind === "head" ? `<tr class="ps-h"><td colspan="8">${esc(g.label)}</td></tr>` :
       `<tr class="ps-${g.kind}"><td>${g.kind === "main" ? `<b>${esc(g.label)}</b>` : esc(g.label)}</td>${g.days.map(on => `<td class="c">${on ? "✓" : ""}</td>`).join("")}</tr>`).join("");
@@ -197,5 +208,5 @@ window.UI = (function () {
     return false;
   }
 
-  return { $, esc, pad, iso, today, fmt, initials, addDays, mondayOf, toast, icon, latest, bestPost, byDateDesc, valuesText, tambText, tambParse, testsDone, activeDays, exName, diariHTML, diariClick };
+  return { $, esc, pad, iso, today, fmt, initials, addDays, mondayOf, toast, icon, latest, bestPost, byDateDesc, valuesText, tambText, tambParse, testsDone, activeDays, exName, diariHTML, diariClick, normText, normBadge };
 })();

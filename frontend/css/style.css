@@ -482,3 +482,26 @@ main>*,.screen>*{min-width:0}
   main{padding-bottom:96px}            /* ruang supaya kandungan terakhir boleh diskrol melepasi badge */
   .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 }
+
+/* Kajian: video untuk ditonton semula sebelum PEMAT-P */
+.kj-vids-wrap{background:var(--gold-soft);border-radius:var(--r);padding:14px;display:grid;gap:10px}
+.kj-vids-wrap h3{margin:0;font-size:17px;line-height:1.35}
+.kj-vids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kj-vid{display:grid;gap:4px;align-content:start}
+.kj-vid p{margin:0;font-size:14px;line-height:1.3}
+.kj-vid .yt-link{font-size:13px}
+.kj-vid .yt-play{width:46px;height:46px}
+@media (min-width:1000px){.kj-vids{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Norma ujian */
+.nb{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap;vertical-align:1px}
+.nb.ok{background:var(--good);color:#fff}
+.nb.mid{background:var(--gold-soft);color:var(--fg);border:1px solid var(--gold)}
+.nb.low{background:#FDECEC;color:#B42318;border:1px solid #F3B4AE}
+.nrow{display:block;margin-top:4px;font-size:14px}
+.nrow .nb{margin-left:2px;margin-right:4px}
+.nrange{font-size:12px;color:var(--muted);font-weight:600}
+.normbox{background:var(--c1s);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;margin-bottom:14px;display:grid;gap:6px}
+.normbox h3{margin:0;font-size:17px}
+.normbox p{margin:0;font-size:15px;line-height:1.45}
+.normbox .src{font-size:12.5px;color:var(--muted)}

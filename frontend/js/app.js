@@ -82,12 +82,20 @@
     if (!list.length) return `<div class="empty">Belum ada rekod. Isi borang di atas untuk mula.</div>`;
     return `<div class="list">${list.map(r => `<div class="rec">
       <span class="d">${fmt(r.date)} ${isTest ? `<span class="tag ${r.fase === "POST" ? "post" : ""}">${esc(r.fase)}</span>` : ""}${r.recordId === bestId ? `<span class="tag best">Terbaik</span>` : ""}${pendTag(r)}</span>
-      <span class="v">${UI.valuesText(fields, r.values)}${UI.tambText(r)}${r.nota ? ` · <i>${esc(r.nota)}</i>` : ""}</span>
+      <span class="v">${UI.valuesText(fields, r.values)}${test ? UI.normText(test, r.values, me) : ""}${UI.tambText(r)}${r.nota ? ` · <i>${esc(r.nota)}</i>` : ""}</span>
       <span class="acts">
         <button type="button" data-act="edit" data-rid="${esc(r.recordId)}">Edit</button>
         <button type="button" class="${st.pendingDel === r.recordId ? "confirm" : ""}" data-act="del" data-rid="${esc(r.recordId)}">${st.pendingDel === r.recordId ? "Sahkan padam" : "Padam"}</button>
       </span>
     </div>`).join("")}</div>`;
+  }
+
+  // Kotak norma rujukan ikut umur & jantina jemaah
+  function normBox(t) {
+    const n = FFH_DATA.NORM.normInfo(t.id, me);
+    if (!n) return "";
+    return `<div class="normbox"><h3>Norma rujukan untuk anda</h3><p class="note" style="margin:0">${esc(n.who.charAt(0).toUpperCase() + n.who.slice(1))}</p>
+      ${n.lines.map(l => `<p>${l}</p>`).join("")}<p class="src">Sumber: ${esc(n.src)}. Norma sebagai panduan; fisio akan menilai keputusan anda.</p></div>`;
   }
 
   // Gambar ilustrasi: img/ujian-<id>.jpg atau img/senaman-<id>.jpg (cuba .png jika .jpg tiada; disembunyi jika tiada langsung)
@@ -262,6 +270,7 @@
       <div class="sec"><h2>Prosedur ujian</h2><ol class="proc">${t.steps.map(s => `<li><span>${esc(s)}</span></li>`).join("")}</ol></div>
       <div class="warn"><span aria-hidden="true">⚠</span><span><b>Keselamatan:</b> ${esc(t.safety)}</span></div>
       </div><div class="d-right">
+      ${normBox(t)}
       <form class="card form ${ed ? "editing" : ""}" id="testForm" novalidate>
         <div class="formhead"><h2>${ed ? "Edit rekod " + fmt(ed.date) : "Masukkan skor ujian anda"}</h2></div>
         <div class="field"><span class="lbl">Fasa</span><div class="seg" id="fase">
@@ -402,6 +411,13 @@
     return `<form class="card form" id="kjPemat" novalidate>
       <div class="formhead"><h2 style="font-size:22px">Soal Selidik PEMAT-P</h2><span class="pill part" id="kj-prog">${kjProgress()}</span></div>
       <p class="note" style="margin:0">Bahan yang dinilai: <b>${esc(KJ.bahan)}</b> yang anda ikut semasa bersenam.</p>
+      <div class="kj-vids-wrap"><h3>Tontoni semula video senaman Fisioterapi sebelum penilaian anda</h3>
+        <div class="kj-vids">${[1, 2, 3, 4].map(k => { const K = KOMP[k]; return `<div class="kj-vid">
+          <div class="yt" data-act="yt" data-v="${esc(K.video)}" role="button" tabindex="0" aria-label="Main video ${esc(K.vtitle)}">
+            <img src="https://i.ytimg.com/vi/${esc(K.video)}/hqdefault.jpg" alt="" loading="lazy">
+            <span class="yt-play" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span></div>
+          <p><b>Komponen ${k}</b> · ${esc(K.name)}</p>
+          <a class="yt-link" href="https://youtu.be/${esc(K.video)}" target="_blank" rel="noopener">Buka di YouTube ↗</a></div>`; }).join("")}</div></div>
       <div class="info" style="display:grid;gap:6px;font-size:15px">
         <span>• Pilih <b>Setuju</b> jika ciri itu ada hampir sepanjang masa (80–100%). Jika boleh dibuat lebih baik, pilih <b>Tidak setuju</b>.</span>
         <span>• Nilai berdasarkan bahan sahaja. Jawab setiap item secara berasingan.</span>

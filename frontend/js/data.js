@@ -56,7 +56,7 @@ window.FFH_DATA = (function () {
       tambahan: ["Regangan leher", "Regangan bahu", "Regangan pinggang", "Regangan pinggul", "Regangan punggung", "Regangan piriformis", "Regangan quadricep", "Regangan calf (betis)", "Regangan pergelangan kaki"],
       cara: "Aktiviti Sit & Reach", k: 1, name: "Sit and Reach", title: "Aktiviti Sit-and-Reach",
       rx: "Lentur badan sejauh yang boleh dan tahan 15 saat, ulang 3 kali. Lakukan 5 kali sehari (setiap selepas solat Fardhu).",
-      steps: ["Starting position: duduk di atas tikar, kaki lurus dan dibuka kira-kira 70 darjah. Letak tangan di atas lutut.", "Movement position: lentur badan ke depan perlahan-lahan, tangan meluncur di atas tikar di antara kaki.", "End position: lentur sejauh yang boleh dan tahan 15 saat sambil bernafas biasa. Rasa regangan di belakang peha dan badan, bukan sakit.", "Lakukan 3 ulangan setiap sesi (tahan 15 saat setiap ulangan).", "Ulangi aktiviti 5 kali sehari (selepas setiap solat Fardhu).", "Progres: kecilkan bukaan kaki secara beransur dari 70 darjah ke 30 darjah, hingga akhirnya kedua-dua kaki bertemu."],
+      steps: ["Posisi mula: duduk di atas tikar, kaki lurus dan dibuka kira-kira 70 darjah. Letak tangan di atas lutut.", "Posisi pergerakan: lentur badan ke depan perlahan-lahan, tangan meluncur di atas tikar di antara kaki.", "Posisi akhir: lentur sejauh yang boleh dan tahan 15 saat sambil bernafas biasa. Rasa regangan di belakang peha dan badan, bukan sakit.", "Lakukan 3 ulangan setiap sesi (tahan 15 saat setiap ulangan).", "Ulangi aktiviti 5 kali sehari (selepas setiap solat Fardhu).", "Progres: kecilkan bukaan kaki secara beransur dari 70 darjah ke 30 darjah, hingga akhirnya kedua-dua kaki bertemu."],
       fields: [{ key: "ulangan", label: "Ulangan", unit: "kali", def: 3, max: 1000 }, { key: "sesi", label: "Set hari ini", unit: "set", def: 5, max: 100 }] },
     { id: "walking", tfields: [{"key": "m", "label": "Tempoh", "unit": "minit", "def": 10, "max": 300}],
       tlabel: "Komponen Jalan & Stamina", tgrid: "Tambahan Jalan & Stamina",
@@ -95,5 +95,68 @@ window.FFH_DATA = (function () {
   ];
 
   const DAYS = ["Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu", "Ahad"];
-  return { KOMP, TESTS, EXS, DAYS };
+
+  /* ---------- Norma ujian (NORMA FITNESS TEST KIH 2027) ----------
+     norm(testId, fieldKey, nilai, {umur, jantina}) -> { cls: ok|mid|low, label, range } atau null
+     normInfo(testId, {umur, jantina}) -> [{ label, range }] untuk kotak "Norma rujukan" */
+  // 30-Second Arm Curl & 30-Second Chair Stand: [umur bawah, umur atas, W rendah, W tinggi, L rendah, L tinggi]
+  const N_ARM = [[60, 64, 13, 19, 16, 22], [65, 69, 12, 18, 15, 21], [70, 74, 12, 17, 14, 21], [75, 79, 11, 17, 13, 19],
+    [80, 84, 10, 16, 13, 19], [85, 89, 10, 15, 11, 17], [90, 200, 8, 13, 10, 14]];
+  const N_CHAIR = [[60, 64, 12, 17, 14, 19], [65, 69, 11, 16, 12, 18], [70, 74, 10, 15, 12, 17], [75, 79, 10, 15, 11, 17],
+    [80, 84, 9, 14, 10, 15], [85, 89, 8, 13, 8, 14], [90, 200, 4, 11, 7, 12]];
+  // 6MWT: julat sihat (Healthy Normal Range)
+  const N_6MWT = { P: [500, 657], L: [580, 735] };
+  // One-Leg Stand mata terbuka (Springer et al.): [umur bawah, umur atas, purata terbaik (saat)]
+  const N_OLS = [[0, 39, 44.7], [40, 49, 41.9], [50, 59, 41.2], [60, 69, 32.1], [70, 79, 21.5], [80, 200, 9.4]];
+  // Sit and Reach (UTJK, duduk jangkau cm): had bawah Superior, Cemerlang, Baik, Sederhana
+  const N_SR = { L: [[0, 29, 61, 56, 51, 46], [30, 39, 56, 51, 46, 41], [40, 49, 51, 46, 41, 36], [50, 200, 46, 41, 36, 31]],
+    P: [[0, 29, 66, 61, 56, 51], [30, 39, 61, 56, 51, 46], [40, 49, 56, 51, 46, 41], [50, 200, 46, 41, 36, 31]] };
+  const SR_LVL = [["Superior", "ok"], ["Cemerlang", "ok"], ["Baik", "ok"], ["Sederhana", "mid"]];
+
+  const sexOf = u => (u && (u.jantina === "L" || u.jantina === "P")) ? u.jantina : null;
+  const ageOf = u => { const a = Number(u && u.umur); return isFinite(a) && a > 0 ? a : null; };
+  const band = (tbl, a) => tbl.find(r => a >= r[0] && a <= r[1]);
+  // Arm curl / chair stand: <60 tahun mesti lebih baik daripada julat 60–64 tahun
+  function bandRange(tbl, u) {
+    const a = ageOf(u), x = sexOf(u); if (a == null || !x) return null;
+    const i = x === "P" ? 2 : 4;
+    if (a < 60) return { above: tbl[0][i + 1], text: `lebih daripada ${tbl[0][i + 1]}` };
+    const r = band(tbl, a); return { lo: r[i], hi: r[i + 1], text: `${r[i]}–${r[i + 1]}` };
+  }
+  function normRange(id, u) {
+    const a = ageOf(u), x = sexOf(u);
+    if (id === "armcurl") return bandRange(N_ARM, u);
+    if (id === "chairstand") return bandRange(N_CHAIR, u);
+    if (id === "6mwt") { if (!x) return null; const [lo, hi] = N_6MWT[x]; return { lo, hi, text: `${lo}–${hi}` }; }
+    if (id === "olstand") { if (a == null) return null; const r = band(N_OLS, a); return { min: r[2], text: `sekurang-kurangnya ${r[2]}` }; }
+    if (id === "sitreach") { if (a == null || !x) return null; const r = band(N_SR[x], a); return { lv: r.slice(2), text: `Baik: ${r[4]} ke atas` }; }
+    return null;
+  }
+  const NORM_FIELD = { "6mwt": ["jarak"], armcurl: ["kanan", "kiri"], chairstand: ["bilangan"], olstand: ["kanan", "kiri"], sitreach: ["skor"] };
+  function norm(id, key, v, u) {
+    if (!(NORM_FIELD[id] || []).includes(key) || v === "" || v == null || !isFinite(Number(v))) return null;
+    const r = normRange(id, u); if (!r) return null; v = Number(v);
+    if (id === "sitreach") {
+      const i = r.lv.findIndex(min => v >= min);
+      return i < 0 ? { cls: "low", label: "Lemah", range: r.text } : { cls: SR_LVL[i][1], label: SR_LVL[i][0], range: r.text };
+    }
+    if (id === "olstand") return v >= r.min ? { cls: "ok", label: "Mencapai norma", range: r.text } : { cls: "low", label: "Bawah norma", range: r.text };
+    if (r.above != null) return v > r.above ? { cls: "ok", label: "Mencapai norma", range: r.text } : { cls: "low", label: "Bawah norma", range: r.text };
+    const sihat = id === "6mwt" ? " sihat" : "";
+    if (v < r.lo) return { cls: "low", label: `Bawah julat${sihat}`, range: r.text };
+    if (v > r.hi) return { cls: "ok", label: `Melebihi julat${sihat}`, range: r.text };
+    return { cls: "ok", label: `Dalam julat${sihat}`, range: r.text };
+  }
+  function normInfo(id, u) {
+    const r = normRange(id, u); if (!r) return null;
+    const who = `${sexOf(u) === "L" ? "lelaki" : "wanita"} ${ageOf(u)} tahun`;
+    if (id === "6mwt") return { who, lines: [`Julat sihat: <b>${r.text} m</b>`], src: "Healthy Normal Range 6MWT" };
+    if (id === "armcurl") return { who, lines: [`Bilangan angkatan dalam 30 saat (setiap tangan): <b>${r.text} kali</b>`], src: "30 Seconds Arm Curl Test Norm" + (ageOf(u) < 60 ? "; bawah 60 tahun patut melebihi julat 60–64 tahun" : "") };
+    if (id === "chairstand") return { who, lines: [`Bilangan bangun dari kerusi dalam 30 saat: <b>${r.text} kali</b>`], src: "30 Seconds Chair Rise Test Norm" + (ageOf(u) < 60 ? "; bawah 60 tahun patut melebihi julat 60–64 tahun" : "") };
+    if (id === "olstand") return { who, lines: [`Mata terbuka, setiap kaki: <b>${r.text} saat</b>`], src: "Springer et al. (purata terbaik 3 cubaan, had 45 saat)" };
+    if (id === "sitreach") { const [a, b, c, d] = r.lv; return { who, lines: [`Superior <b>${a}+</b> · Cemerlang <b>${b}–${a - 1}</b> · Baik <b>${c}–${b - 1}</b> · Sederhana <b>${d}–${c - 1}</b> · Lemah <b>${d - 1} ke bawah</b> (cm)`], src: "Norma Ujian Kecergasan Jasmani Kebangsaan (UTJK), duduk jangkau" }; }
+    return null;
+  }
+
+  return { KOMP, TESTS, EXS, DAYS, NORM: { norm, normInfo, normRange } };
 })();
