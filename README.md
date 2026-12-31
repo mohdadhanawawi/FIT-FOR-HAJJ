@@ -138,6 +138,10 @@ URL kekal sama, jadi `config.js` dan Netlify tak perlu diubah.
 
 ---
 
+## Ikon di skrin utama
+
+App boleh disimpan di skrin utama telefon macam app biasa (`frontend/manifest.webmanifest`, ikon dalam `frontend/img/icon/`). Skrin Utama jemaah papar kad "Simpan app di skrin utama" dengan arahan ikut telefon (iPhone atau Android). Di Chrome Android yang menyokong, ada butang **Pasang** terus. Kad ini tak keluar di PC, bila app dah dibuka dari ikon, atau selepas jemaah tekan "Sudah, sembunyikan".
+
 ## Norma ujian
 
 Norma ikut dokumen *NORMA FITNESS TEST KIH 2027*, dikira ikut umur dan jantina jemaah. Ia dipapar di halaman ujian (kotak "Norma rujukan untuk anda"), pada setiap rekod, dalam Diari, di dashboard fisio dan dalam borang cetak.

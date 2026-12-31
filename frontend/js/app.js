@@ -202,6 +202,42 @@
   }
 
   // Senaman hari ini: semak cepat aktiviti utama yang sudah / belum dilog hari ini
+  /* ---------- Tambah ke skrin utama ---------- */
+  const A2HS_KEY = "ffh_a2hs_hide";
+  let installEvt = null;
+  window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; if (st.view === "home") render(); });
+  window.addEventListener("appinstalled", () => { installEvt = null; API.LS.set(A2HS_KEY, 1); if (st.view === "home") render(); });
+  function a2hsEnv() {
+    const ua = navigator.userAgent || "";
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const android = /Android/.test(ua);
+    const standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+    return { ios, android, standalone, mobile: ios || android };
+  }
+  function installCard() {
+    const env = a2hsEnv();
+    if (env.standalone || API.LS.get(A2HS_KEY, 0)) return "";
+    if (!env.mobile && !installEvt) return "";
+    const shareIco = `<svg class="a2hs-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    let how;
+    if (installEvt) how = `<button class="btn" data-act="a2hs-install">Pasang di skrin utama</button>`;
+    else if (env.ios) how = `<ol class="a2hs-steps">
+        <li>Tekan butang <b>Kongsi</b> ${shareIco} di bawah skrin (Safari) atau di bar alamat (Chrome).</li>
+        <li>Skrol ke bawah dan pilih <b>Tambah ke Skrin Utama</b>.</li>
+        <li>Tekan <b>Tambah</b> di bucu atas kanan.</li></ol>`;
+    else how = `<ol class="a2hs-steps">
+        <li>Tekan <b>⋮</b> di bucu atas kanan Chrome.</li>
+        <li>Pilih <b>Tambah ke skrin utama</b> atau <b>Pasang aplikasi</b>.</li>
+        <li>Tekan <b>Tambah</b> / <b>Pasang</b>.</li></ol>`;
+    return `<div class="card a2hs">
+      <div class="a2hs-head"><img src="img/icon/icon-192.png" alt="" width="52" height="52"><div>
+        <h3>Simpan app di skrin utama</h3>
+        <p style="color:var(--muted)">Lepas ini tekan ikon <b>Fit For Hajj</b> sahaja. Tak perlu scan QR atau cari pautan lagi.</p></div></div>
+      ${how}
+      <button class="linkbtn" data-act="a2hs-hide" style="justify-self:start">Sudah, sembunyikan</button>
+    </div>`;
+  }
+
   function todayCard(all) {
     const t = today();
     const main = EXS.filter(e => e.k);
@@ -229,6 +265,7 @@
         <div class="stat"><b>${daysThisWeek}/7</b><span>Hari aktif minggu ini</span></div>
       </div>
       ${todayCard(all)}
+      ${installCard()}
       <div class="steps">
         <a class="step" href="#/ujian" style="text-decoration:none;color:inherit"><span class="n">1</span><span><h3>Ujian</h3><p>Buat 6 ujian kecergasan dan rekod skor PRE / POST.</p></span>${icon.chev}</a>
         <a class="step" href="#/senaman" style="text-decoration:none;color:inherit"><span class="n">2</span><span><h3>Senaman</h3><p>Ikut aktiviti setiap komponen dan log senaman harian.</p></span>${icon.chev}</a>
@@ -575,6 +612,13 @@
     if (a) {
       const act = a.dataset.act;
       if (UI.diariClick(a, st, render)) return;
+      if (act === "a2hs-hide") { API.LS.set(A2HS_KEY, 1); render(); return; }
+      if (act === "a2hs-install") {
+        if (!installEvt) return;
+        const ev = installEvt; installEvt = null; ev.prompt();
+        (ev.userChoice || Promise.resolve({})).then(c => { if (c.outcome === "accepted") { API.LS.set(A2HS_KEY, 1); UI.toast("Ikon Fit For Hajj ditambah ke skrin utama."); } render(); });
+        return;
+      }
       if (act === "logout") {
         const n = Store.status().pending;
         if (n && !st.logoutArm) { st.logoutArm = true; a.textContent = "Keluar juga?"; UI.toast(`Ada ${n} rekod belum sync. Tekan sekali lagi untuk keluar.`, "err"); setTimeout(() => { st.logoutArm = false; a.textContent = "Keluar"; }, 5000); return; }

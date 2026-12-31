@@ -505,3 +505,12 @@ main>*,.screen>*{min-width:0}
 .normbox h3{margin:0;font-size:17px}
 .normbox p{margin:0;font-size:15px;line-height:1.45}
 .normbox .src{font-size:12.5px;color:var(--muted)}
+
+/* Tambah ke skrin utama */
+.a2hs{display:grid;gap:12px;border:2px solid var(--gold,#E9A400)}
+.a2hs-head{display:flex;gap:12px;align-items:center}
+.a2hs-head img{border-radius:12px;flex:none}
+.a2hs-head h3{margin:0 0 2px;font-size:18px}
+.a2hs-head p{margin:0}
+.a2hs-steps{margin:0;padding-left:22px;display:grid;gap:6px;line-height:1.45}
+.a2hs-ico{width:20px;height:20px;vertical-align:-4px;color:#0A84FF}
